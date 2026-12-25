@@ -444,6 +444,10 @@ Contributions are welcome! Please:
 4. Add tests if applicable
 5. Submit a pull request
 
+## Other CodeLibs Projects
+
+CodeLibs also develops [Fess](https://github.com/codelibs/fess), an open-source enterprise search server.
+
 ## License
 
 This library is free software; you can redistribute it and/or modify it under the terms of the **GNU General Public License** as published by the Free Software Foundation; either **version 2 of the License**, or (at your option) any later version.
