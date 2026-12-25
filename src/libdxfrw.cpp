@@ -490,7 +490,7 @@ bool dxfRW::writeDimstyle(DRW_Dimstyle *ent){
         writer->writeInt16(289, ent->dimatfit);
     }
     if ( version > DRW::AC1018 && ent->dimfxlon !=0 )
-        writer->writeInt16(290, ent->dimfxlon);
+        writer->writeBool(290, ent->dimfxlon);
     if (version > DRW::AC1009) {
         writer->writeUtf8String(340, ent->dimtxsty);
     }

@@ -240,6 +240,10 @@ bool testBinaryDXF() {
         if (dxfRead.read(&reader, false)) {
             std::cout << "✓ Binary DXF file read successfully" << std::endl;
             std::cout << "  Lines read: " << reader.lineCount << std::endl;
+            if (reader.lineCount != 1) {
+                std::cout << "✗ Expected 1 line from binary DXF, got " << reader.lineCount << std::endl;
+                return false;
+            }
         } else {
             std::cout << "✗ Failed to read binary DXF file" << std::endl;
             return false;
