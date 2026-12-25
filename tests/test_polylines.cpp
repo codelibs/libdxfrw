@@ -132,6 +132,82 @@ bool testPolyline() {
     return true;
 }
 
+bool testPolylineVertexFlags() {
+    std::cout << "\n=== Test: Polyline Vertex Flags ===" << std::endl;
+
+    const char* filename = "test_polyline_vertex_flags.dxf";
+
+    {
+        dxfRW dxf(filename);
+        class PolylineWriter : public TestInterface {
+        public:
+            virtual void writeEntities() {
+                DRW_Polyline poly;
+                poly.flags = 8;
+                DRW_Vertex* v1 = new DRW_Vertex(0.0, 0.0, 0.0, 0.0);
+                v1->flags = 32;
+                DRW_Vertex* v2 = new DRW_Vertex(50.0, 0.0, 10.0, 0.0);
+                v2->flags = 32;
+                poly.vertlist.push_back(v1);
+                poly.vertlist.push_back(v2);
+                dxfWriter->writePolyline(&poly);
+
+                for (size_t i = 0; i < poly.vertlist.size(); i++) {
+                    delete poly.vertlist[i];
+                }
+            }
+            dxfRW* dxfWriter;
+        };
+
+        PolylineWriter writer;
+        writer.dxfWriter = &dxf;
+        if (!dxf.write(&writer, DRW::AC1015, false)) {
+            std::cout << "✗ Failed to write Polyline" << std::endl;
+            return false;
+        }
+    }
+
+    {
+        class PolylineReader : public TestInterface {
+        public:
+            std::vector<int> vertexFlags;
+            virtual void addPolyline(const DRW_Polyline& data) {
+                polylineCount++;
+                for (size_t i = 0; i < data.vertlist.size(); i++) {
+                    vertexFlags.push_back(data.vertlist[i]->flags);
+                }
+            }
+        };
+
+        dxfRW dxf(filename);
+        PolylineReader reader;
+        if (!dxf.read(&reader, false)) {
+            std::cout << "✗ Failed to read Polyline" << std::endl;
+            std::remove(filename);
+            return false;
+        }
+
+        if (reader.vertexFlags.size() != 2) {
+            std::cout << "✗ Expected 2 vertices, got " << reader.vertexFlags.size() << std::endl;
+            std::remove(filename);
+            return false;
+        }
+
+        for (size_t i = 0; i < reader.vertexFlags.size(); i++) {
+            if (reader.vertexFlags[i] != 32) {
+                std::cout << "✗ Expected vertex flags 32, got " << reader.vertexFlags[i] << std::endl;
+                std::remove(filename);
+                return false;
+            }
+        }
+
+        std::cout << "✓ Polyline vertex flags test passed" << std::endl;
+    }
+
+    std::remove(filename);
+    return true;
+}
+
 bool testSpline() {
     std::cout << "\n=== Test: Spline ===" << std::endl;
 
@@ -348,6 +424,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testPolyline()) failedTests++;
+
+    totalTests++;
+    if (!testPolylineVertexFlags()) failedTests++;
 
     totalTests++;
     if (!testSpline()) failedTests++;
