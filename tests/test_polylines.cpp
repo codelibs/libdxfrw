@@ -655,7 +655,6 @@ bool testVertexCopy() {
         std::cout << "✗ Expected addVertex to keep all vertex fields" << std::endl;
         ok = false;
     }
-    delete copy;
 
     if (ok) std::cout << "✓ Vertex copy test passed" << std::endl;
     return ok;
