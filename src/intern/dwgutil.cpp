@@ -10,7 +10,9 @@
 **  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
 ******************************************************************************/
 
+#include <algorithm>
 #include <sstream>
+#include <vector>
 #include "drw_dbg.h"
 #include "dwgutil.h"
 #include "rscodec.h"
@@ -87,18 +89,18 @@ void dwgRSCodec::decode251I(unsigned char *in, unsigned char *out, duint32 blk){
 
 duint32 dwgCompressor::twoByteOffset(duint32 *ll){
     duint32 cont = 0;
-    duint8 fb = bufC[pos++];
-    cont = (fb >> 2) | (bufC[pos++] << 6);
+    duint8 fb = nextByte();
+    cont = (fb >> 2) | (nextByte() << 6);
     *ll = (fb & 0x03);
     return cont;
 }
 
 duint32 dwgCompressor::longCompressionOffset(){
     duint32 cont = 0;
-    duint8 ll = bufC[pos++];
+    duint8 ll = nextByte();
     while (ll == 0x00){
         cont += 0xFF;
-        ll = bufC[pos++];
+        ll = nextByte();
     }
     cont += ll;
     return cont;
@@ -107,10 +109,10 @@ duint32 dwgCompressor::longCompressionOffset(){
 duint32 dwgCompressor::long20CompressionOffset(){
 //    duint32 cont = 0;
     duint32 cont = 0x0F;
-    duint8 ll = bufC[pos++];
+    duint8 ll = nextByte();
     while (ll == 0x00){
 //        cont += 0xFF;
-        ll = bufC[pos++];
+        ll = nextByte();
     }
     cont += ll;
     return cont;
@@ -118,7 +120,7 @@ duint32 dwgCompressor::long20CompressionOffset(){
 
 duint32 dwgCompressor::litLength18(){
     duint32 cont=0;
-    duint8 ll = bufC[pos++];
+    duint8 ll = nextByte();
     //no literal length, this byte is next opCode
     if (ll > 0x0F) {
         pos--;
@@ -127,10 +129,10 @@ duint32 dwgCompressor::litLength18(){
 
     if (ll == 0x00) {
         cont = 0x0F;
-        ll = bufC[pos++];
+        ll = nextByte();
         while (ll == 0x00){//repeat until ll != 0x00
             cont +=0xFF;
-            ll = bufC[pos++];
+            ll = nextByte();
         }
     }
     cont +=ll;
@@ -141,11 +143,8 @@ duint32 dwgCompressor::litLength18(){
 void dwgCompressor::decompress18(duint8 *cbuf, duint8 *dbuf, duint32 csize, duint32 dsize){
     bufC = cbuf;
     bufD = dbuf;
-    sizeC = csize -2;
-    sizeD = dsize;
-    DRW_DBG("dwgCompressor::decompress, last 2 bytes: ");
-    DRW_DBGH(bufC[sizeC]);DRW_DBGH(bufC[sizeC+1]);DRW_DBG("\n");
     sizeC = csize;
+    sizeD = dsize;
 
     duint32 compBytes;
     duint32 compOffset;
@@ -155,12 +154,12 @@ void dwgCompressor::decompress18(duint8 *cbuf, duint8 *dbuf, duint32 csize, duin
     rpos=0; //current position in resulting decompresed buffer
     litCount = litLength18();
     //copy first lileral lenght
-    for (duint32 i=0; i < litCount; ++i) {
+    for (duint32 i=0; i < litCount && pos < csize && rpos < dsize; ++i) {
         bufD[rpos++] = bufC[pos++];
     }
 
     while (pos < csize && (rpos < dsize+1)){//rpos < dsize to prevent crash more robust are needed
-        duint8 oc = bufC[pos++]; //next opcode
+        duint8 oc = nextByte(); //next opcode
         if (oc == 0x10){
             compBytes = longCompressionOffset()+ 9;
             compOffset = twoByteOffset(&litCount) + 0x3FFF;
@@ -185,7 +184,7 @@ void dwgCompressor::decompress18(duint8 *cbuf, duint8 *dbuf, duint32 csize, duin
                 litCount= litLength18();
         } else if ( oc > 0x3F){
             compBytes = ((oc & 0xF0) >> 4) - 1;
-            duint8 ll2 = bufC[pos++];
+            duint8 ll2 = nextByte();
             compOffset =  (ll2 << 2) | ((oc & 0x0C) >> 2);
             litCount = oc & 0x03;
             if (litCount < 1){
@@ -199,18 +198,25 @@ void dwgCompressor::decompress18(duint8 *cbuf, duint8 *dbuf, duint32 csize, duin
             DRW_DBG(pos);DRW_DBG(", Dpos: ");DRW_DBG(rpos);DRW_DBG("\n");
             return; //fails, not valid
         }
-        //copy "compresed data", TODO Needed verify out of bounds
-        duint32 remaining = sizeD - (litCount+rpos);
+        //copy "compresed data", leaving room for the "uncompresed data"
+        duint32 remaining = sizeD - rpos; //rpos never exceeds sizeD
+        if (litCount <= remaining)
+            remaining -= litCount;
         if (remaining < compBytes){
             compBytes = remaining;
             DRW_DBG("WARNING dwgCompressor::decompress, bad compBytes size, Cpos: ");
             DRW_DBG(pos);DRW_DBG(", Dpos: ");DRW_DBG(rpos);DRW_DBG("\n");
         }
+        //a back reference before the start of the output means corrupted data
+        if (compBytes > 0 && compOffset >= rpos) {
+            DRW_DBG("WARNING dwgCompressor::decompress, bad compOffset\n");
+            return;
+        }
         for (duint32 i=0, j= rpos - compOffset -1; i < compBytes; i++) {
             bufD[rpos++] = bufD[j++];
         }
-        //copy "uncompresed data", TODO Needed verify out of bounds
-        for (duint32 i=0; i < litCount; i++) {
+        //copy "uncompresed data"
+        for (duint32 i=0; i < litCount && pos < csize && rpos < dsize; i++) {
             bufD[rpos++] = bufC[pos++];
         }
     }
@@ -262,6 +268,11 @@ void dwgCompressor::decompress21(duint8 *cbuf, duint8 *dbuf, duint32 csize, duin
     duint32 sourceOffset;
     duint8 opCode;
 
+    //zero padded copy: opcode decoding may look a few bytes past the end of a corrupted stream
+    std::vector<duint8> padded(static_cast<size_t>(csize) + 8, 0);
+    std::copy(cbuf, cbuf + csize, padded.begin());
+    cbuf = &padded[0];
+
     opCode = cbuf[srcIndex++];
     if ((opCode >> 4) == 2){
         srcIndex = srcIndex +2;
@@ -271,12 +282,17 @@ void dwgCompressor::decompress21(duint8 *cbuf, duint8 *dbuf, duint32 csize, duin
     while (srcIndex < csize && (dstIndex < dsize+1)){//dstIndex < dsize to prevent crash more robust are needed
         if (length == 0)
             length = litLength21(cbuf, opCode, &srcIndex);
+        if (srcIndex > csize || length > csize - srcIndex || length > dsize - dstIndex) {
+            DRW_DBG("\nWARNING dwgCompressor::decompress21 => bad literal length.\n");
+            break;
+        }
         copyCompBytes21(cbuf, dbuf, length, srcIndex, dstIndex);
         srcIndex += length;
         dstIndex += length;
         if (dstIndex >=dsize) break; //check if last chunk are compresed & terminate
 
         length = 0;
+        if (srcIndex >= csize) break;
         opCode = cbuf[srcIndex++];
         readInstructions21(cbuf, &srcIndex, &opCode, &sourceOffset, &length);
         while (true) {
@@ -420,6 +436,7 @@ void dwgCompressor::copyCompBytes21(duint8 *cbuf, duint8 *dbuf, duint32 l, duint
         for (int i = 1; i<5;i++)
             dbuf[dix++] = cbuf[six+i];
         dbuf[dix] = cbuf[six];
+        break;
     case 8: //Ok
         for (int i = 0; i<8;i++) //RLZ 4[0],4[4] or 4[4],4[0]
             dbuf[dix++] = cbuf[six++];

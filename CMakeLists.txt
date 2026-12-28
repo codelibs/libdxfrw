@@ -112,3 +112,8 @@ add_executable(test_dwg_classes tests/test_dwg_classes.cpp)
 target_include_directories(test_dwg_classes PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/tests)
 target_link_libraries(test_dwg_classes dxfrw ${ICONV_LIBRARY})
 add_test(NAME DWGClassParsingTests COMMAND test_dwg_classes)
+
+add_executable(test_dwg_decompress tests/test_dwg_decompress.cpp)
+target_include_directories(test_dwg_decompress PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/tests)
+target_link_libraries(test_dwg_decompress dxfrw ${ICONV_LIBRARY})
+add_test(NAME DWGDecompressTests COMMAND test_dwg_decompress)

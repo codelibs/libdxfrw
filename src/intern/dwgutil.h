@@ -38,6 +38,8 @@ public:
     static void decompress21(duint8 *cbuf, duint8 *dbuf, duint32 csize, duint32 dsize);
 
 private:
+    //reads past the end yield 0x11 (end of stream), which also ends the 0x00 run loops
+    duint8 nextByte(){ duint8 b = pos < sizeC ? bufC[pos] : 0x11; ++pos; return b; }
     duint32 litLength18();
     static duint32 litLength21(duint8 *cbuf, duint8 oc, duint32 *si);
     static void copyCompBytes21(duint8 *cbuf, duint8 *dbuf, duint32 l, duint32 si, duint32 di);
