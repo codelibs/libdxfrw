@@ -15,6 +15,7 @@
 #include <iostream>
 #include <cstdio>
 #include <cmath>
+#include <memory>
 
 bool testBasicLeader() {
     std::cout << "\n=== Test: Basic Leader ===" << std::endl;
@@ -486,6 +487,7 @@ bool testMultipleAnnotations() {
 class HatchBoundaryInterface : public TestInterface {
 public:
     dxfRW* dxfWriter = nullptr;
+    std::unique_ptr<DRW_Hatch> hatch;
     std::vector<DRW_HatchLoop*> loops;
 
     virtual void writeEntities() {
@@ -541,7 +543,8 @@ public:
 
     virtual void addHatch(const DRW_Hatch *data) {
         hatchCount++;
-        loops = data->looplist;
+        hatch.reset(new DRW_Hatch(*data)); // the copy keeps the loops alive
+        loops = hatch->looplist;
     }
 };
 

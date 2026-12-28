@@ -14,7 +14,31 @@
 #include "test_interface.h"
 #include <iostream>
 #include <cstdio>
+#include <fstream>
 #include <cmath>
+#include <cstdlib>
+#include <new>
+
+// Counts live heap blocks so that tests can detect leaks without a sanitizer
+static long liveAllocations = 0;
+
+void* operator new(std::size_t size) {
+    void* p = std::malloc(size ? size : 1);
+    if (!p) throw std::bad_alloc();
+    ++liveAllocations;
+    return p;
+}
+
+void operator delete(void* p) noexcept {
+    if (p) {
+        --liveAllocations;
+        std::free(p);
+    }
+}
+
+void operator delete(void* p, std::size_t) noexcept {
+    operator delete(p);
+}
 
 // Helper to compare doubles
 bool doubleEquals(double a, double b, double epsilon = 0.0001) {
@@ -415,6 +439,92 @@ bool testMultipleEntities() {
     return true;
 }
 
+// Reads one entity of each type that owns child objects, keeping copies of them
+class ChildListReader : public TestInterface {
+public:
+    DRW_LWPolyline* lwpolyline = nullptr;
+    DRW_Polyline* polyline = nullptr;
+    DRW_Spline* spline = nullptr;
+    DRW_Hatch* hatch = nullptr;
+    DRW_Leader* leader = nullptr;
+
+    ~ChildListReader() { clear(); }
+    void clear() {
+        delete lwpolyline; lwpolyline = nullptr;
+        delete polyline; polyline = nullptr;
+        delete spline; spline = nullptr;
+        delete hatch; hatch = nullptr;
+        delete leader; leader = nullptr;
+    }
+    virtual void addLWPolyline(const DRW_LWPolyline& data) { lwpolyline = new DRW_LWPolyline(data); }
+    virtual void addPolyline(const DRW_Polyline& data) { polyline = new DRW_Polyline(data); }
+    virtual void addSpline(const DRW_Spline* data) { spline = new DRW_Spline(*data); }
+    virtual void addHatch(const DRW_Hatch* data) { hatch = new DRW_Hatch(*data); }
+    virtual void addLeader(const DRW_Leader* data) { leader = new DRW_Leader(*data); }
+
+    bool copiesAreIntact() const {
+        if (!lwpolyline || !polyline || !spline || !hatch || !leader) return false;
+        if (lwpolyline->vertlist.size() != 1 || lwpolyline->vertlist[0]->x != 1.0) return false;
+        if (polyline->vertlist.size() != 1 || polyline->vertlist[0]->basePoint.x != 2.0) return false;
+        if (spline->controllist.size() != 1 || spline->controllist[0]->x != 3.0) return false;
+        if (spline->fitlist.size() != 1 || spline->fitlist[0]->x != 4.0) return false;
+        if (leader->vertexlist.size() != 1 || leader->vertexlist[0]->x != 5.0) return false;
+        if (hatch->looplist.size() != 2) return false;
+        if (hatch->looplist[0]->objlist.size() != 1 || hatch->looplist[1]->objlist.size() != 2) return false;
+        const DRW_LWPolyline* boundary = static_cast<DRW_LWPolyline*>(hatch->looplist[0]->objlist[0]);
+        if (boundary->vertlist.size() != 1 || boundary->vertlist[0]->x != 6.0) return false;
+        const DRW_Spline* edge = static_cast<DRW_Spline*>(hatch->looplist[1]->objlist[1]);
+        return edge->controllist.size() == 1 && edge->controllist[0]->x == 9.0;
+    }
+};
+
+bool testChildObjectsAreReleased() {
+    std::cout << "\n=== Test: Child Objects Are Released ===" << std::endl;
+
+    const char* filename = "test_child_objects.dxf";
+    {
+        std::ofstream out(filename);
+        out << "0\nSECTION\n2\nENTITIES\n"
+            << "0\nLWPOLYLINE\n90\n1\n10\n1.0\n20\n0.0\n"
+            << "0\nPOLYLINE\n0\nVERTEX\n10\n2.0\n20\n0.0\n0\nSEQEND\n"
+            << "0\nSPLINE\n10\n3.0\n20\n0.0\n11\n4.0\n21\n0.0\n"
+            << "0\nLEADER\n10\n5.0\n20\n0.0\n"
+            << "0\nHATCH\n91\n2\n"
+            << "92\n2\n93\n1\n10\n6.0\n20\n0.0\n"
+            << "92\n0\n93\n2\n"
+            << "72\n1\n10\n7.0\n20\n0.0\n11\n8.0\n21\n0.0\n"
+            << "72\n4\n94\n1\n95\n0\n96\n1\n10\n9.0\n20\n0.0\n"
+            << "0\nENDSEC\n0\nEOF\n";
+    }
+
+    bool intact = true;
+    long before = 0;
+    long after = 0;
+    // The first pass absorbs one-time allocations made by the library
+    for (int pass = 0; pass < 2; ++pass) {
+        before = liveAllocations;
+        {
+            ChildListReader reader;
+            dxfRW dxf(filename);
+            intact = dxf.read(&reader, false) && reader.copiesAreIntact() && intact;
+        }
+        after = liveAllocations;
+    }
+    std::remove(filename);
+
+    if (!intact) {
+        std::cout << "✗ Copied entities do not hold their child objects" << std::endl;
+        return false;
+    }
+    if (after != before) {
+        std::cout << "✗ " << (after - before) << " allocations leaked" << std::endl;
+        return false;
+    }
+
+    std::cout << "✓ Child objects release test passed" << std::endl;
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Entity Tests" << std::endl;
     std::cout << "=====================" << std::endl;
@@ -439,6 +549,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testMultipleEntities()) failedTests++;
+
+    totalTests++;
+    if (!testChildObjectsAreReleased()) failedTests++;
 
     std::cout << "\n=====================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;

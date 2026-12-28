@@ -2556,7 +2556,7 @@ bool dxfRW::processPolyline() {
 bool dxfRW::processVertex(DRW_Polyline *pl) {
     DRW_DBG("dxfRW::processVertex");
     int code;
-    DRW_Vertex *v = new DRW_Vertex();
+    DRW_Vertex *v = pl->owned.add(new DRW_Vertex());
     while (reader->readRec(&code)) {
         DRW_DBG(code); DRW_DBG("\n");
         switch (code) {
@@ -2567,7 +2567,7 @@ bool dxfRW::processVertex(DRW_Polyline *pl) {
             if (nextentity == "SEQEND") {
             return true;  //found SEQEND no more vertex, terminate
             } else if (nextentity == "VERTEX"){
-                v = new DRW_Vertex(); //another vertex
+                v = pl->owned.add(new DRW_Vertex()); //another vertex
             }
         }
         default:

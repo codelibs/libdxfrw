@@ -14,6 +14,7 @@
 #define DRW_ENTITIES_H
 
 
+#include <memory>
 #include <string>
 #include <vector>
 #include <list>
@@ -89,6 +90,23 @@ namespace DRW {
 
 #define SETENTFRIENDS  friend class dxfRW; \
                        friend class dwgReader;
+
+//! Frees the child objects that the library allocates
+/*!
+*  Entities list their children as raw pointers. Only the objects added here are
+*  freed, when the owner and all of its copies are gone; pointers that a caller
+*  puts in a list stay the caller's.
+*/
+template <class T>
+class DRW_Owned {
+public:
+    T* add(T* p) {
+        items.push_back(std::shared_ptr<T>(p));
+        return p;
+    }
+private:
+    std::vector<std::shared_ptr<T> > items;
+};
 
 //! Base class for entities
 /*!
@@ -597,19 +615,14 @@ public:
         this->extPoint = p.extPoint;
         this->vertex = NULL;
         for (unsigned i=0; i<p.vertlist.size(); i++)// RLZ ok or new
-          this->vertlist.push_back( new DRW_Vertex2D( *(p.vertlist.at(i)) ) );
+          this->vertlist.push_back( owned.add(new DRW_Vertex2D( *(p.vertlist.at(i)) )) );
 
         this->vertex = NULL;
     }
 
-    ~DRW_LWPolyline() {
-        while (!vertlist.empty()) {
-            vertlist.pop_back();
-        }
-    }
     virtual void applyExtrusion();
     void addVertex (DRW_Vertex2D v) {
-        DRW_Vertex2D *vert = new DRW_Vertex2D();
+        DRW_Vertex2D *vert = owned.add(new DRW_Vertex2D());
         vert->x = v.x;
         vert->y = v.y;
         vert->stawidth = v.stawidth;
@@ -618,7 +631,7 @@ public:
         vertlist.push_back(vert);
     }
     DRW_Vertex2D *addVertex () {
-        DRW_Vertex2D *vert = new DRW_Vertex2D();
+        DRW_Vertex2D *vert = owned.add(new DRW_Vertex2D());
         vert->stawidth = 0;
         vert->endwidth = 0;
         vert->bulge = 0;
@@ -639,6 +652,9 @@ public:
     DRW_Coord extPoint;       /*!<  Dir extrusion normal vector, code 210, 220 & 230 */
     DRW_Vertex2D *vertex;       /*!< current vertex to add data */
     std::vector<DRW_Vertex2D *> vertlist;  /*!< vertex list */
+
+private:
+    DRW_Owned<DRW_Vertex2D> owned;
 };
 
 //! Class to handle insert entries
@@ -796,13 +812,8 @@ public:
         flags = vertexcount = facecount = 0;
         smoothM = smoothN = curvetype = 0;
     }
-    ~DRW_Polyline() {
-        while (!vertlist.empty()) {
-           vertlist.pop_back();
-         }
-    }
     void addVertex (DRW_Vertex v) {
-        DRW_Vertex *vert = new DRW_Vertex();
+        DRW_Vertex *vert = owned.add(new DRW_Vertex());
         vert->basePoint.x = v.basePoint.x;
         vert->basePoint.y = v.basePoint.y;
         vert->basePoint.z = v.basePoint.z;
@@ -832,6 +843,7 @@ public:
     std::vector<DRW_Vertex *> vertlist;  /*!< vertex list */
 
 private:
+    DRW_Owned<DRW_Vertex> owned;
     std::list<duint32>hadlesList; //list of handles, only in 2004+
     duint32 firstEH;      //handle of first entity, only in pre-2004
     duint32 lastEH;       //handle of last entity, only in pre-2004
@@ -852,14 +864,6 @@ public:
         flags = nknots = ncontrol = nfit = 0;
         tolknot = tolcontrol = tolfit = 0.0000001;
 
-    }
-    ~DRW_Spline() {
-        while (!controllist.empty()) {
-           controllist.pop_back();
-        }
-        while (!fitlist.empty()) {
-           fitlist.pop_back();
-        }
     }
     virtual void applyExtrusion(){}
 
@@ -894,6 +898,8 @@ public:
     std::vector<DRW_Coord *> fitlist;      /*!< fit points list, code 11, 21 & 31 */
 
 private:
+    friend class DRW_Hatch;    /*!< fills spline boundary edges */
+    DRW_Owned<DRW_Coord> owned;
     DRW_Coord *controlpoint;   /*!< current control point to add data */
     DRW_Coord *fitpoint;       /*!< current fit point to add data */
 };
@@ -910,15 +916,6 @@ public:
         numedges = 0;
     }
 
-    ~DRW_HatchLoop() {
-/*        while (!pollist.empty()) {
-           pollist.pop_back();
-         }*/
-        while (!objlist.empty()) {
-           objlist.pop_back();
-         }
-    }
-
     void update() {
         numedges = objlist.size();
     }
@@ -929,6 +926,10 @@ public:
 //TODO: store lwpolylines as entities
 //    std::vector<DRW_LWPolyline *> pollist;  /*!< polyline list */
     std::vector<DRW_Entity *> objlist;      /*!< entities list */
+
+private:
+    friend class DRW_Hatch;
+    DRW_Owned<DRW_Entity> owned;
 };
 
 //! Class to handle hatch entity
@@ -949,12 +950,6 @@ public:
         deflines = doubleflag = 0;
         loop = NULL;
         clearEntities();
-    }
-
-    ~DRW_Hatch() {
-        while (!looplist.empty()) {
-           looplist.pop_back();
-         }
     }
 
     void appendLoop (DRW_HatchLoop *v) {
@@ -995,7 +990,7 @@ private:
         clearEntities();
         if (loop) {
             pt = line = new DRW_Line;
-            loop->objlist.push_back(line);
+            loop->objlist.push_back(loop->owned.add(line));
         }
     }
 
@@ -1003,7 +998,7 @@ private:
         clearEntities();
         if (loop) {
             pt = arc = new DRW_Arc;
-            loop->objlist.push_back(arc);
+            loop->objlist.push_back(loop->owned.add(arc));
         }
     }
 
@@ -1011,7 +1006,7 @@ private:
         clearEntities();
         if (loop) {
             pt = ellipse = new DRW_Ellipse;
-            loop->objlist.push_back(ellipse);
+            loop->objlist.push_back(loop->owned.add(ellipse));
         }
     }
 
@@ -1021,10 +1016,11 @@ private:
             pt = NULL;
             spline = new DRW_Spline;
             weightnum = 0;
-            loop->objlist.push_back(spline);
+            loop->objlist.push_back(loop->owned.add(spline));
         }
     }
 
+    DRW_Owned<DRW_HatchLoop> owned;
     DRW_HatchLoop *loop;       /*!< current loop to add data */
     DRW_Line *line;
     DRW_Arc *arc;
@@ -1401,11 +1397,6 @@ public:
         arrow = 1;
         extrusionPoint.z = 1.0;
     }
-    ~DRW_Leader() {
-        while (!vertexlist.empty()) {
-           vertexlist.pop_back();
-        }
-    }
 
     virtual void applyExtrusion(){}
 
@@ -1433,6 +1424,7 @@ public:
     std::vector<DRW_Coord *> vertexlist;  /*!< vertex points list, code 10, 20 & 30 */
 
 private:
+    DRW_Owned<DRW_Coord> owned;
     DRW_Coord *vertexpoint;   /*!< current control point to add data */
     dwgHandle dimStyleH;
     dwgHandle AnnotH;
