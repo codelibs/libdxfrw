@@ -14,6 +14,7 @@
 #include "test_interface.h"
 #include <iostream>
 #include <cstdio>
+#include <fstream>
 #include <cmath>
 
 bool testBasicLeader() {
@@ -612,6 +613,45 @@ bool testHatchBoundaryRoundTrip() {
     return success;
 }
 
+// Malformed HATCH records must not crash the reader.
+bool testMalformedHatch() {
+    std::cout << "\n=== Test: Malformed Hatch ===" << std::endl;
+
+    const char* filename = "test_malformed_hatch.dxf";
+    // Each case is inserted ahead of a valid boundary with a single line edge.
+    const char* cases[] = {
+        "93\n4\n",   // edge count before any boundary path
+        "91\n-1\n",  // negative boundary path count
+    };
+    bool success = true;
+
+    for (const char* bad : cases) {
+        std::ofstream(filename) << "0\nSECTION\n2\nENTITIES\n0\nHATCH\n2\nSOLID\n"
+                                << bad
+                                << "92\n1\n93\n1\n72\n1\n10\n0.0\n20\n0.0\n11\n10.0\n21\n0.0\n"
+                                << "0\nENDSEC\n0\nEOF\n";
+
+        class HatchReader : public TestInterface {
+        public:
+            size_t loops = 0;
+            size_t edges = 0;
+            virtual void addHatch(const DRW_Hatch* data) {
+                loops = data->looplist.size();
+                if (loops == 1) edges = data->looplist[0]->objlist.size();
+            }
+        } reader;
+        dxfRW dxfRead(filename);
+        if (!dxfRead.read(&reader, false) || reader.loops != 1 || reader.edges != 1) {
+            std::cout << "✗ Boundary lost after malformed record " << bad << std::endl;
+            success = false;
+        }
+    }
+
+    std::remove(filename);
+    if (success) std::cout << "✓ Malformed hatch test passed" << std::endl;
+    return success;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Annotation Entity Tests" << std::endl;
     std::cout << "=================================" << std::endl;
@@ -636,6 +676,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testHatchBoundaryRoundTrip()) failedTests++;
+
+    totalTests++;
+    if (!testMalformedHatch()) failedTests++;
 
     totalTests++;
     if (!testMultipleAnnotations()) failedTests++;
