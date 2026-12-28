@@ -1733,29 +1733,56 @@ void DRW_Hatch::parseCode(int code, dxfReader *reader){
         else if (pline) {
             plvert = pline->addVertex();
             plvert->x = reader->getDouble();
+        } else if (spline) {
+            spline->controllist.push_back(new DRW_Coord());
+            spline->controllist.back()->x = reader->getDouble();
         }
         break;
     case 20:
         if (pt) pt->basePoint.y = reader->getDouble();
         else if (plvert) plvert ->y = reader->getDouble();
+        else if (spline && !spline->controllist.empty())
+            spline->controllist.back()->y = reader->getDouble();
         break;
     case 11:
         if (line) line->secPoint.x = reader->getDouble();
         else if (ellipse) ellipse->secPoint.x = reader->getDouble();
+        else if (spline) {
+            spline->fitlist.push_back(new DRW_Coord());
+            spline->fitlist.back()->x = reader->getDouble();
+            spline->nfit = spline->fitlist.size();
+        }
         break;
     case 21:
         if (line) line->secPoint.y = reader->getDouble();
         else if (ellipse) ellipse->secPoint.y = reader->getDouble();
+        else if (spline && !spline->fitlist.empty())
+            spline->fitlist.back()->y = reader->getDouble();
+        break;
+    case 12:
+        if (spline) spline->tgStart.x = reader->getDouble();
+        break;
+    case 22:
+        if (spline) spline->tgStart.y = reader->getDouble();
+        break;
+    case 13:
+        if (spline) spline->tgEnd.x = reader->getDouble();
+        break;
+    case 23:
+        if (spline) spline->tgEnd.y = reader->getDouble();
         break;
     case 40:
         if (arc) arc->radious = reader->getDouble();
         else if (ellipse) ellipse->ratio = reader->getDouble();
+        else if (spline) spline->knotslist.push_back(reader->getDouble());
         break;
     case 41:
         scale = reader->getDouble();
         break;
     case 42:
         if (plvert) plvert ->bulge = reader->getDouble();
+        else if (spline && weightnum < spline->controllist.size())
+            spline->controllist.at(weightnum++)->z = reader->getDouble(); //weight
         break;
     case 50:
         if (arc) arc->staangle = reader->getDouble()/ARAD;
@@ -1770,7 +1797,12 @@ void DRW_Hatch::parseCode(int code, dxfReader *reader){
         break;
     case 73:
         if (arc) arc->isccw = reader->getInt32();
+        else if (ellipse) ellipse->isccw = reader->getInt32();
         else if (pline) pline->flags = reader->getInt32();
+        else if (spline && reader->getInt32()) spline->flags |= 4; //rational
+        break;
+    case 74:
+        if (spline && reader->getInt32()) spline->flags |= 2; //periodic
         break;
     case 75:
         hstyle = reader->getInt32();
@@ -1796,11 +1828,23 @@ void DRW_Hatch::parseCode(int code, dxfReader *reader){
             clearEntities();
             pline = new DRW_LWPolyline;
             loop->objlist.push_back(pline);
-        } else ispol = false;
+        } else {
+            ispol = false;
+            clearEntities(); //drop a preceding polyline boundary
+        }
         break;
     case 93:
         if (pline) pline->vertexnum = reader->getInt32();
         else loop->numedges = reader->getInt32();//aqui reserve
+        break;
+    case 94:
+        if (spline) spline->degree = reader->getInt32();
+        break;
+    case 95:
+        if (spline) spline->nknots = reader->getInt32();
+        break;
+    case 96:
+        if (spline) spline->ncontrol = reader->getInt32();
         break;
     case 98: //seed points ??
         clearEntities();
@@ -1913,7 +1957,6 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
                     for (dint32 j = 0; j < spline->ncontrol;++j){
                         // pt0 2RD 10 control point
                         DRW_Coord* crd = new DRW_Coord(buf->get2RawDouble());
-                        spline->controllist.push_back(crd);
                         if(isRational)
                             crd->z =  buf->getBitDouble(); //RLZ: investigate how store weight
                         spline->controllist.push_back(crd);

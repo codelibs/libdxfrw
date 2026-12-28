@@ -908,7 +908,23 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
             DRW_HatchLoop *loop = ent->looplist.at(i);
             writer->writeInt32(92, loop->type);
             if ( (loop->type & 2) == 2){
-                //RLZ: polyline boundary writeme
+                //polyline boundary, the loop holds a single LWPOLYLINE
+                if (!loop->objlist.empty() && loop->objlist.at(0)->eType == DRW::LWPOLYLINE) {
+                    DRW_LWPolyline* pl = (DRW_LWPolyline*)loop->objlist.at(0);
+                    bool hasBulge = false;
+                    for (size_t j = 0; j < pl->vertlist.size(); ++j)
+                        hasBulge = hasBulge || pl->vertlist.at(j)->bulge != 0;
+                    writer->writeInt16(72, hasBulge);
+                    writer->writeInt16(73, pl->flags & 1); //closed
+                    writer->writeInt32(93, pl->vertlist.size());
+                    for (size_t j = 0; j < pl->vertlist.size(); ++j) {
+                        DRW_Vertex2D* v = pl->vertlist.at(j);
+                        writer->writeDouble(10, v->x);
+                        writer->writeDouble(20, v->y);
+                        if (hasBulge)
+                            writer->writeDouble(42, v->bulge);
+                    }
+                }
             } else {
                 //boundary path
                 loop->update();
@@ -946,16 +962,45 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
                         writer->writeDouble(51, a->endparam*ARAD);
                         writer->writeInt16(73, a->isccw);
                         break; }
-                    case DRW::SPLINE:
-                        //RLZ: spline boundary writeme
-//                        writer->writeInt16(72, 4);
-                        break;
+                    case DRW::SPLINE: {
+                        writer->writeInt16(72, 4);
+                        DRW_Spline* s = (DRW_Spline*)loop->objlist.at(j);
+                        bool rational = (s->flags & 4) != 0;
+                        writer->writeInt32(94, s->degree);
+                        writer->writeInt16(73, rational);
+                        writer->writeInt16(74, (s->flags & 2) != 0); //periodic
+                        writer->writeInt32(95, s->knotslist.size());
+                        writer->writeInt32(96, s->controllist.size());
+                        for (size_t k = 0; k < s->knotslist.size(); ++k)
+                            writer->writeDouble(40, s->knotslist.at(k));
+                        for (size_t k = 0; k < s->controllist.size(); ++k) {
+                            DRW_Coord* crd = s->controllist.at(k);
+                            writer->writeDouble(10, crd->x);
+                            writer->writeDouble(20, crd->y);
+                            if (rational)
+                                writer->writeDouble(42, crd->z); //weight
+                        }
+                        if (version > DRW::AC1021) { //fit data, R2010+
+                            writer->writeInt32(97, s->fitlist.size());
+                            for (size_t k = 0; k < s->fitlist.size(); ++k) {
+                                DRW_Coord* crd = s->fitlist.at(k);
+                                writer->writeDouble(11, crd->x);
+                                writer->writeDouble(21, crd->y);
+                            }
+                            if (!s->fitlist.empty()) {
+                                writer->writeDouble(12, s->tgStart.x);
+                                writer->writeDouble(22, s->tgStart.y);
+                                writer->writeDouble(13, s->tgEnd.x);
+                                writer->writeDouble(23, s->tgEnd.y);
+                            }
+                        }
+                        break; }
                     default:
                         break;
                     }
                 }
-                writer->writeInt32(97, 0);
             }
+            writer->writeInt32(97, 0); //no source boundary objects
         }
         writer->writeInt16(75, ent->hstyle);
         writer->writeInt16(76, ent->hpattern);

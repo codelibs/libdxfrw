@@ -481,6 +481,137 @@ bool testMultipleAnnotations() {
     return true;
 }
 
+// A polyline boundary followed by an edge boundary with spline edges must survive
+// a write/read round trip.
+class HatchBoundaryInterface : public TestInterface {
+public:
+    dxfRW* dxfWriter = nullptr;
+    std::vector<DRW_HatchLoop*> loops;
+
+    virtual void writeEntities() {
+        DRW_Hatch hatch;
+        hatch.name = "SOLID";
+        hatch.solid = 1;
+
+        DRW_HatchLoop* polyLoop = new DRW_HatchLoop(2);
+        DRW_LWPolyline* pline = new DRW_LWPolyline();
+        pline->flags = 1;  // closed
+        pline->addVertex(DRW_Vertex2D(0.0, 0.0, 0.0));
+        pline->addVertex(DRW_Vertex2D(10.0, 0.0, 0.5));
+        pline->addVertex(DRW_Vertex2D(10.0, 10.0, 0.0));
+        polyLoop->objlist.push_back(pline);
+        hatch.appendLoop(polyLoop);
+
+        DRW_HatchLoop* edgeLoop = new DRW_HatchLoop(0);
+        DRW_Spline* rational = new DRW_Spline();
+        rational->degree = 2;
+        rational->flags = 4 | 2;  // rational, periodic
+        rational->knotslist = {0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
+        // z of a rational control point is its weight
+        rational->controllist = {new DRW_Coord(40.0, 0.0, 1.0),
+                                 new DRW_Coord(45.0, 5.0, 0.5),
+                                 new DRW_Coord(50.0, 0.0, 2.0)};
+        edgeLoop->objlist.push_back(rational);
+
+        DRW_Spline* fitted = new DRW_Spline();
+        fitted->degree = 3;
+        fitted->knotslist = {0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0};
+        fitted->controllist = {new DRW_Coord(50.0, 0.0, 0.0), new DRW_Coord(48.0, -6.0, 0.0),
+                               new DRW_Coord(42.0, -6.0, 0.0), new DRW_Coord(40.0, -1.0, 0.0)};
+        fitted->fitlist = {new DRW_Coord(50.0, 0.0, 0.0), new DRW_Coord(40.0, -1.0, 0.0)};
+        fitted->tgStart = DRW_Coord(0.0, -1.0, 0.0);
+        fitted->tgEnd = DRW_Coord(-1.0, 1.0, 0.0);
+        edgeLoop->objlist.push_back(fitted);
+
+        DRW_Line* line = new DRW_Line();
+        line->basePoint = DRW_Coord(40.0, -1.0, 0.0);
+        line->secPoint = DRW_Coord(40.0, 0.0, 0.0);
+        edgeLoop->objlist.push_back(line);
+
+        DRW_Ellipse* ellipse = new DRW_Ellipse();
+        ellipse->secPoint = DRW_Coord(10.0, 0.0, 0.0);  // major axis
+        ellipse->ratio = 0.5;
+        ellipse->endparam = 2.0;
+        ellipse->isccw = 0;  // clockwise
+        edgeLoop->objlist.push_back(ellipse);
+        hatch.appendLoop(edgeLoop);
+
+        dxfWriter->writeHatch(&hatch);
+    }
+
+    virtual void addHatch(const DRW_Hatch *data) {
+        hatchCount++;
+        loops = data->looplist;
+    }
+};
+
+static bool checkHatchBoundaries(const HatchBoundaryInterface& read, DRW::Version version) {
+    if (read.hatchCount != 1 || read.loops.size() != 2) return false;
+
+    if (read.loops[0]->objlist.size() != 1) return false;
+    DRW_LWPolyline* pline = static_cast<DRW_LWPolyline*>(read.loops[0]->objlist[0]);
+    if (pline->flags != 1 || pline->vertlist.size() != 3) return false;
+    if (pline->vertlist[1]->x != 10.0 || pline->vertlist[1]->bulge != 0.5) return false;
+    if (pline->vertlist[2]->y != 10.0 || pline->vertlist[2]->bulge != 0.0) return false;
+
+    const DRW_HatchLoop* edges = read.loops[1];
+    if (edges->numedges != 4 || edges->objlist.size() != 4) return false;
+    if (edges->objlist[0]->eType != DRW::SPLINE || edges->objlist[1]->eType != DRW::SPLINE
+            || edges->objlist[2]->eType != DRW::LINE
+            || edges->objlist[3]->eType != DRW::ELLIPSE) return false;
+    if (static_cast<DRW_Ellipse*>(edges->objlist[3])->isccw != 0) return false;
+
+    DRW_Spline* rational = static_cast<DRW_Spline*>(edges->objlist[0]);
+    if (rational->degree != 2 || rational->flags != 6) return false;
+    if (rational->knotslist.size() != 6 || rational->controllist.size() != 3) return false;
+    if (rational->controllist[1]->x != 45.0 || rational->controllist[1]->y != 5.0) return false;
+    if (rational->controllist[0]->z != 1.0 || rational->controllist[1]->z != 0.5
+            || rational->controllist[2]->z != 2.0) return false;
+
+    DRW_Spline* fitted = static_cast<DRW_Spline*>(edges->objlist[1]);
+    if (fitted->degree != 3 || fitted->flags != 0) return false;
+    if (fitted->knotslist.size() != 8 || fitted->controllist.size() != 4) return false;
+    // fit data exists in the file only from R2010
+    if (version > DRW::AC1021) {
+        if (fitted->fitlist.size() != 2 || fitted->nfit != 2) return false;
+        if (fitted->fitlist[1]->x != 40.0 || fitted->fitlist[1]->y != -1.0) return false;
+        if (fitted->tgStart.y != -1.0 || fitted->tgEnd.x != -1.0 || fitted->tgEnd.y != 1.0) return false;
+    } else if (!fitted->fitlist.empty()) {
+        return false;
+    }
+
+    DRW_Line* line = static_cast<DRW_Line*>(edges->objlist[2]);
+    return line->basePoint.y == -1.0 && line->secPoint.x == 40.0;
+}
+
+bool testHatchBoundaryRoundTrip() {
+    std::cout << "\n=== Test: Hatch Boundary Round Trip ===" << std::endl;
+
+    const char* filename = "test_hatch_boundary.dxf";
+    const DRW::Version versions[] = {DRW::AC1015, DRW::AC1024};
+    bool success = true;
+
+    for (DRW::Version version : versions) {
+        for (bool binary : {false, true}) {
+            dxfRW dxf(filename);
+            HatchBoundaryInterface writer;
+            writer.dxfWriter = &dxf;
+            HatchBoundaryInterface reader;
+            dxfRW dxfRead(filename);
+            if (!dxf.write(&writer, version, binary) || !dxfRead.read(&reader, false)
+                    || !checkHatchBoundaries(reader, version)) {
+                std::cout << "✗ Hatch boundaries lost for version " << version
+                          << (binary ? " binary" : " ascii") << std::endl;
+                success = false;
+            }
+        }
+    }
+
+    std::remove(filename);
+    if (success) std::cout << "✓ Hatch boundary round trip test passed" << std::endl;
+    return success;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Annotation Entity Tests" << std::endl;
     std::cout << "=================================" << std::endl;
@@ -502,6 +633,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testHatchWithArcBoundary()) failedTests++;
+
+    totalTests++;
+    if (!testHatchBoundaryRoundTrip()) failedTests++;
 
     totalTests++;
     if (!testMultipleAnnotations()) failedTests++;
