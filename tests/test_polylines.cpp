@@ -11,11 +11,13 @@
 ******************************************************************************/
 
 #include "libdxfrw.h"
+#include "intern/dwgbuffer.h"
 #include "test_interface.h"
 #include <iostream>
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <string>
 #include <utility>
@@ -557,6 +559,14 @@ bool testPolylineSubclassMarkers() {
     ok &= expectValues("polyface face count", recordValues(pairs, "POLYLINE", 72),
                        list("1"));
 
+    // a user-built polyface position vertex still needs the 64 and 128 bits
+    DRW_Polyline builtPolyface;
+    builtPolyface.flags = 64;
+    builtPolyface.appendVertex(new DRW_Vertex(1.0, 2.0, 0.0, 0.0));
+    pairs = writeAndScan(builtPolyface, DRW::AC1015);
+    ok &= expectValues("user-built polyface VERTEX flags",
+                       recordValues(pairs, "VERTEX", 70), list("192"));
+
     if (ok) std::cout << "✓ Subclass marker test passed" << std::endl;
     return ok;
 }
@@ -676,6 +686,111 @@ bool testPaperSpaceOwners() {
     return ok;
 }
 
+// Hand-built DWG object, bits are written most significant first.
+struct DwgBits {
+    std::vector<duint8> data;
+    int bits;
+    DwgBits() : bits(0) {}
+    void put(unsigned value, int count) {
+        for (int i = count - 1; i >= 0; --i, ++bits) {
+            if (bits % 8 == 0) data.push_back(0);
+            data.back() |= ((value >> i) & 1) << (7 - bits % 8);
+        }
+    }
+    void putDouble(double value) { // BD stored in full
+        unsigned char raw[8];
+        std::memcpy(raw, &value, sizeof(raw));
+        put(0, 2);
+        for (int i = 0; i < 8; i++) put(raw[i], 8);
+    }
+    // common entity data of an R2000 or R2010 object without links or owner
+    void putEntityStart(int objectType, DRW::Version version) {
+        bool r2010 = version > DRW::AC1021;
+        put(r2010 ? 0 : 1, 2); put(objectType, 8);
+        if (!r2010) { put(0, 16); put(0, 16); } // object size in bits
+        put(0, 8);              // handle
+        put(2, 2);              // no extended data
+        put(0, 1);              // no graphics
+        put(2, 2);              // entity mode
+        put(2, 2);              // no reactors
+        put(1, 1);              // R2000: no links, R2010: no xdictionary
+        put(2, 2); put(2, 2);   // color, linetype scale
+        put(0, 2); put(0, 2);   // linetype and plot style flags
+        if (r2010) {
+            put(0, 2); put(0, 8);   // material, shadow
+            put(0, 2); put(0, 1);   // visual styles
+        }
+        put(2, 2); put(0, 8);   // visibility, lineweight
+    }
+    // handle stream: the layer handle is 0x12
+    void putHandles(DRW::Version version) {
+        if (version < DRW::AC1024) put(0, 8); // xdictionary
+        put(0x51, 8); put(0x12, 8);
+    }
+};
+
+class DwgVertex : public DRW_Vertex {
+public:
+    bool parse(DRW::Version version, DwgBits& object, int handleStart) {
+        dwgBuffer buf(&object.data[0], object.data.size());
+        duint32 handleBits = object.data.size() * 8 - handleStart;
+        return DRW_Vertex::parseDwg(version, &buf, handleBits, 0.0);
+    }
+    duint32 layerHandle() const { return layerH.ref; }
+};
+
+// 2D vertex with a curve fit tangent of pi/2 radians.
+static bool checkDwgVertex2D(DRW::Version version) {
+    DwgBits object;
+    object.putEntityStart(0x0A, version);
+    object.put(2, 8);                   // flags: has a tangent
+    for (int i = 0; i < 3; i++) object.put(2, 2); // point
+    for (int i = 0; i < 3; i++) object.put(2, 2); // widths, bulge
+    if (version > DRW::AC1021) { object.put(1, 2); object.put(5, 8); } // ID
+    object.putDouble(M_PI / 2);
+    int handleStart = object.bits;
+    object.putHandles(version);
+
+    DwgVertex vertex;
+    bool parsed = vertex.parse(version, object, handleStart);
+    if (parsed && vertex.flags == 2 && std::fabs(vertex.tgdir - 90.0) < 1e-9 &&
+        vertex.layerHandle() == 0x12)
+        return true;
+    std::cout << "✗ Expected flags 2, tgdir 90 and layer 18, got parsed "
+              << parsed << " flags " << vertex.flags << " tgdir "
+              << vertex.tgdir << " layer " << vertex.layerHandle() << std::endl;
+    return false;
+}
+
+bool testDwgVertexR2010() {
+    std::cout << "\n=== Test: DWG R2010 Vertex ===" << std::endl;
+    bool ok = checkDwgVertex2D(DRW::AC1024);
+
+    DwgBits object; // polyface face record, third index is negative
+    object.putEntityStart(0x0E, DRW::AC1024);
+    const int indices[] = {1, 2, -3, 4};
+    for (int i = 0; i < 4; i++) {
+        object.put(0, 2);
+        object.put(indices[i] & 0xFF, 8);
+        object.put((indices[i] >> 8) & 0xFF, 8);
+    }
+    int handleStart = object.bits;
+    object.putHandles(DRW::AC1024);
+
+    DwgVertex face;
+    if (!face.parse(DRW::AC1024, object, handleStart) || face.flags != 128 ||
+        face.vindex1 != 1 || face.vindex2 != 2 || face.vindex3 != -3 ||
+        face.vindex4 != 4) {
+        std::cout << "✗ Expected face record flags 128, indices 1,2,-3,4, got "
+                  << face.flags << ", " << face.vindex1 << "," << face.vindex2
+                  << "," << face.vindex3 << "," << face.vindex4 << std::endl;
+        ok = false;
+    }
+
+    if (ok) std::cout << "✓ DWG R2010 vertex test passed" << std::endl;
+    return ok;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Polyline and Spline Tests" << std::endl;
     std::cout << "===================================" << std::endl;
@@ -715,6 +830,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testPaperSpaceOwners()) failedTests++;
+
+    totalTests++;
+    if (!testDwgVertexR2010()) failedTests++;
 
     std::cout << "\n===================================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;

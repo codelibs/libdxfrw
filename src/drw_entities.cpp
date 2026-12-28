@@ -1684,7 +1684,7 @@ bool DRW_Vertex::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs, doub
         bulge = buf->getBitDouble();
         if (version > DRW::AC1021) //2010+
             DRW_DBG("Vertex ID: "); DRW_DBG(buf->getBitLong());
-        tgdir = buf->getBitDouble();
+        tgdir = buf->getBitDouble() * ARAD; //degrees, as read from DXF
     } else if (oType == 0x0B || oType == 0x0C || oType == 0x0D) { //PFACE
         flags = buf->getRawChar8(); //RLZ: EC  unknown type
         DRW_DBG("flags value: "); DRW_DBG(flags);

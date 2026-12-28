@@ -848,6 +848,8 @@ bool dxfRW::writePolyline(DRW_Polyline *ent) {
             vertexFlags |= 32; //3D polyline vertex
         if (ent->flags & 16)
             vertexFlags |= 64; //polygon mesh vertex
+        if ((ent->flags & 64) && !(v->flags & 128))
+            vertexFlags |= 64 | 128; //polyface position vertex
         if (vertexFlags != 0) {
             writer->writeInt16(70, vertexFlags);
         }
