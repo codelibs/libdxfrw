@@ -13,6 +13,7 @@
 #ifndef DXFREADER_H
 #define DXFREADER_H
 
+#include <fstream>
 #include "drw_textcodec.h"
 
 class dxfReader {

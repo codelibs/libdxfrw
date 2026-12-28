@@ -13,6 +13,7 @@
 #ifndef LIBDWGR_H
 #define LIBDWGR_H
 
+#include <fstream>
 #include <string>
 //#include <deque>
 #include "drw_entities.h"
