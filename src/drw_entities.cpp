@@ -1818,6 +1818,7 @@ void DRW_Hatch::parseCode(int code, dxfReader *reader){
         break;
     case 91:
         loopsnum = reader->getInt32();
+        looplist.reserve(loopsnum);
         break;
     case 92:
         loop = new DRW_HatchLoop(reader->getInt32());
