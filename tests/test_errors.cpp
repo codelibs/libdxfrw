@@ -299,6 +299,35 @@ bool testInvalidElementCounts() {
     return true;
 }
 
+bool testTruncatedFile() {
+    std::cout << "\n=== Test: Truncated File ===" << std::endl;
+
+    const char* filename = "test_truncated.dxf";
+
+    // The file ends inside a section: read() must return, not loop.
+    const char* contents[] = {
+        "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n",
+        "0\nSECTION\n2\nENTITIES\n0\nPOLYLINE\n0\nVERTEX\n8\n0\n",
+        "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nB\n0\nCIRCLE\n40\n1.0\n",
+        "0\nSECTION\n2\nOBJECTS\n0\nIMAGEDEF\n5\n1A\n"
+    };
+
+    for (const char* content : contents) {
+        {
+            std::ofstream out(filename);
+            out << content;
+        }
+
+        dxfRW dxf(filename);
+        TestInterface reader;
+        dxf.read(&reader, false);
+        std::remove(filename);
+    }
+
+    std::cout << "✓ Truncated files read without hanging" << std::endl;
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Error Handling Tests" << std::endl;
     std::cout << "==============================" << std::endl;
@@ -326,6 +355,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testInvalidElementCounts()) failedTests++;
+
+    totalTests++;
+    if (!testTruncatedFile()) failedTests++;
 
     std::cout << "\n==============================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;
