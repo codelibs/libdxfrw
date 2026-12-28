@@ -132,6 +132,7 @@ public:
         dimexo = 0.0625;
         dimgap = dimcen = 0.09;
         dimtxsty = "Standard";
+        dimpost = dimapost = dimblk = dimblk1 = dimblk2 = dimldrblk = "";
         dimscale = dimlfac = dimtfac = dimfxl = 1.0;
         dimdli = 0.38;
         dimrnd = dimdle = dimtp = dimtm = dimtsz = dimtvp = 0.0;
