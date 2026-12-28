@@ -1700,7 +1700,7 @@ bool dxfRW::writeBlocks() {
     if (version > DRW::AC1009) {
         writer->writeString(5, "1C");
         if (version > DRW::AC1014) {
-            writer->writeString(330, "1B");
+            writer->writeString(330, "1E");
         }
         writer->writeString(100, "AcDbEntity");
     }
@@ -1723,7 +1723,7 @@ bool dxfRW::writeBlocks() {
     if (version > DRW::AC1009) {
         writer->writeString(5, "1D");
         if (version > DRW::AC1014) {
-            writer->writeString(330, "1F");
+            writer->writeString(330, "1E");
         }
         writer->writeString(100, "AcDbEntity");
     }

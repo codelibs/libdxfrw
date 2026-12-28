@@ -651,6 +651,31 @@ bool testVertexCopy() {
     return ok;
 }
 
+bool testPaperSpaceOwners() {
+    std::cout << "\n=== Test: Paper Space Block Owners ===" << std::endl;
+
+    const char* filename = "test_paper_space.dxf";
+    dxfRW dxf(filename);
+    TestInterface writer;
+    if (!dxf.write(&writer, DRW::AC1015, false)) {
+        std::cout << "✗ Failed to write file" << std::endl;
+        return false;
+    }
+    Pairs pairs = readPairs(filename);
+    std::remove(filename);
+
+    // BLOCK_RECORD 1F is *Model_Space, 1E is *Paper_Space
+    bool ok = expectValues("BLOCK_RECORD handles",
+                           recordValues(pairs, "BLOCK_RECORD", 5), list("1F", "1E"));
+    ok &= expectValues("BLOCK owners", recordValues(pairs, "BLOCK", 330),
+                       list("1F", "1E"));
+    ok &= expectValues("ENDBLK owners", recordValues(pairs, "ENDBLK", 330),
+                       list("1F", "1E"));
+
+    if (ok) std::cout << "✓ Paper space owner test passed" << std::endl;
+    return ok;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Polyline and Spline Tests" << std::endl;
     std::cout << "===================================" << std::endl;
@@ -687,6 +712,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testVertexCopy()) failedTests++;
+
+    totalTests++;
+    if (!testPaperSpaceOwners()) failedTests++;
 
     std::cout << "\n===================================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;
