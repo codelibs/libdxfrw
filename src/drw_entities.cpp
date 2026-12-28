@@ -267,6 +267,8 @@ bool DRW_Entity::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer* strBu
     DRW_DBG(" graphFlag: "); DRW_DBG(graphFlag); DRW_DBG("\n");
     if (graphFlag) {
         duint32 graphDataSize = buf->getRawLong32();  //RL 32bits
+        if (!buf->canHold(graphDataSize))
+            return false;
         DRW_DBG("graphData in bytes: "); DRW_DBG(graphDataSize); DRW_DBG("\n");
 // RLZ: TODO
         //skip graphData bytes
@@ -1199,6 +1201,8 @@ bool DRW_LWPolyline::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
     if (flags & 1)
         extPoint = buf->getExtrusion(false);
     vertexnum = buf->getBitLong();
+    if (!buf->canHold(vertexnum))
+        return false;
     vertlist.reserve(vertexnum);
     unsigned int bulgesnum = 0;
     if (flags & 16)
@@ -1212,6 +1216,8 @@ bool DRW_LWPolyline::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
     unsigned int widthsnum = 0;
     if (flags & 32)
         widthsnum = buf->getBitLong();
+    if (!buf->canHold(bulgesnum) || !buf->canHold(vertexIdCount) || !buf->canHold(widthsnum))
+        return false;
     DRW_DBG("\nvertex num: "); DRW_DBG(vertexnum); DRW_DBG(" bulges num: "); DRW_DBG(bulgesnum);
     DRW_DBG(" vertexIdCount: "); DRW_DBG(vertexIdCount); DRW_DBG(" widths num: "); DRW_DBG(widthsnum);
     //clear all bit except 128 = plinegen and set 1 to open/close //RLZ:verify plinegen & open
@@ -1605,6 +1611,8 @@ bool DRW_Polyline::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
         DRW_DBG(" last Vertex Handle: "); DRW_DBGHL(objectH.code, objectH.size, objectH.ref); DRW_DBG("\n");
         DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
     } else {
+        if (!buf->canHold(ooCount))
+            return false;
         for (dint32 i = 0; i < ooCount; ++i){
                 dwgHandle objectH = buf->getOffsetHandle(handle);
                 hadlesList.push_back (objectH.ref);
@@ -1884,6 +1892,8 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
         double gradTint = buf->getBitDouble();
         DRW_DBG(" Gradient tint: "); DRW_DBG(gradTint);
         dint32 numCol = buf->getBitLong();
+        if (!buf->canHold(numCol))
+            return false;
         DRW_DBG(" num colors: "); DRW_DBG(numCol);
         for (dint32 i = 0 ; i < numCol; ++i){
             double unkDouble = buf->getBitDouble();
@@ -1907,6 +1917,8 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
     solid = buf->getBit();
     associative = buf->getBit();
     loopsnum = buf->getBitLong();
+    if (!buf->canHold(loopsnum))
+        return false;
 
     //read loops
     for (dint32 i = 0 ; i < loopsnum; ++i){
@@ -1914,6 +1926,8 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
         havePixelSize |= loop->type & 4;
         if (!(loop->type & 2)){ //Not polyline
             dint32 numPathSeg = buf->getBitLong();
+            if (!buf->canHold(numPathSeg))
+                return false;
             for (dint32 j = 0; j<numPathSeg;++j){
                 duint8 typePath = buf->getRawChar8();
                 if (typePath == 1){ //line
@@ -1949,6 +1963,8 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
                     // > numctlpts BL 96 number of control points
                     spline->nknots = buf->getBitLong();
                     spline->ncontrol = buf->getBitLong();
+                    if (!buf->canHold(spline->nknots) || !buf->canHold(spline->ncontrol))
+                        return false;
                     spline->knotslist.reserve(spline->nknots);
                     spline->controllist.reserve(spline->ncontrol);
                     for (dint32 j = 0; j < spline->nknots;++j){
@@ -1963,6 +1979,8 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
                     }
                     if (version > DRW::AC1021) { //2010+
                         spline->nfit = buf->getBitLong();
+                        if (!buf->canHold(spline->nfit))
+                            return false;
                         spline->fitlist.reserve(spline->nfit);
                         for (dint32 j = 0; j < spline->nfit;++j){
                             // Fitpoint 2RD 11
@@ -1980,6 +1998,8 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
             bool asBulge = buf->getBit();
             pline->flags = buf->getBit();//closed bit
             dint32 numVert = buf->getBitLong();
+            if (!buf->canHold(numVert))
+                return false;
             for (dint32 j = 0; j<numVert;++j){
                 DRW_Vertex2D v;
                 v.x = buf->getRawDouble();
@@ -2026,6 +2046,8 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
         DRW_DBG("\npixel size: "); DRW_DBG(pixsize);
     }
     dint32 numSeedPoints = buf->getBitLong();
+    if (!buf->canHold(numSeedPoints))
+        return false;
     DRW_DBG("\nnum Seed Points  "); DRW_DBG(numSeedPoints);
     //read Seed Points
     DRW_Coord seedPt;
@@ -2041,6 +2063,8 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
         return ret;
     DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
 
+    if (!buf->canHold(totalBoundItems))
+        return false;
     for (duint32 i = 0 ; i < totalBoundItems; ++i){
         dwgHandle biH = buf->getHandle();
         DRW_DBG("Boundary Items Handle: "); DRW_DBGHL(biH.code, biH.size, biH.ref);
@@ -2189,6 +2213,9 @@ bool DRW_Spline::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
         return false; //RLZ: from doc only 1 or 2 are ok ?
     }
 
+    if (!buf->canHold(nknots) || !buf->canHold(ncontrol) || !buf->canHold(nfit))
+        return false;
+
     knotslist.reserve(nknots);
     for (dint32 i= 0; i<nknots; ++i){
         knotslist.push_back (buf->getBitDouble());
@@ -2305,6 +2332,8 @@ bool DRW_Image::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
         buf->get2RawDouble();
     } else { //clipType == 2
         dint32 numVerts = buf->getBitLong();
+        if (!buf->canHold(numVerts))
+            return false;
         for (int i= 0; i< numVerts;++i)
             buf->get2RawDouble();
     }
@@ -2840,6 +2869,8 @@ bool DRW_Leader::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
     DRW_DBG(" annot type "); DRW_DBG(buf->getBitShort());
     DRW_DBG(" Path type "); DRW_DBG(buf->getBitShort());
     dint32 nPt = buf->getBitLong();
+    if (!buf->canHold(nPt))
+        return false;
     DRW_DBG(" Num pts "); DRW_DBG(nPt);
 
     // add vertexs

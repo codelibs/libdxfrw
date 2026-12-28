@@ -46,6 +46,8 @@ bool dwgReader15::readFileHeader() {
     if (! fileBuf->setPosition(21))
         return false;
     duint32 count = fileBuf->getRawLong32();
+    if (!fileBuf->canHold(count))
+        return false;
     DRW_DBG("count records= "); DRW_DBG(count); DRW_DBG("\n");
 
     for (unsigned int i = 0; i < count; i++) {

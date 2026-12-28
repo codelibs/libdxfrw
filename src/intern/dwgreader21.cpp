@@ -295,6 +295,10 @@ bool dwgReader21::readFileHeader() {
         secInfo.compresed = SectionsMapBuf.getRawLong64();
         DRW_DBG("\nEncoding (compresed) = "); DRW_DBGH(secInfo.compresed);
         secInfo.pageCount = SectionsMapBuf.getRawLong64();
+        if (!SectionsMapBuf.canHold(secInfo.pageCount)) {
+            delete[]SectionsMapData;
+            return false;
+        }
         DRW_DBG("\nPage count= "); DRW_DBGH(secInfo.pageCount);
         secInfo.name = SectionsMapBuf.getUCSStr(SectionNameLength);
         DRW_DBG("\nSection name = "); DRW_DBG(secInfo.name); DRW_DBG("\n");

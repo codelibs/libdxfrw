@@ -372,11 +372,19 @@ bool dwgReader18::readFileHeader() {
     DRW_DBG("\n0x00 long= "); DRW_DBGH(buff3.getRawLong32());
     DRW_DBG("\nunknown long (numDescriptions?)= "); DRW_DBG(buff3.getRawLong32()); DRW_DBG("\n");
 
+    if (!buff3.canHold(numDescriptions)) {
+        delete[]tmpDecompSec;
+        return false;
+    }
     for (unsigned int i = 0; i < numDescriptions; i++) {
         dwgSectionInfo secInfo;
         secInfo.size = buff3.getRawLong64();
         DRW_DBG("\nSize of section= "); DRW_DBGH(secInfo.size);
         secInfo.pageCount = buff3.getRawLong32();
+        if (!buff3.canHold(secInfo.pageCount)) {
+            delete[]tmpDecompSec;
+            return false;
+        }
         DRW_DBG("\nPage count= "); DRW_DBGH(secInfo.pageCount);
         secInfo.maxSize = buff3.getRawLong32();
         DRW_DBG("\nMax Decompressed Size= "); DRW_DBGH(secInfo.maxSize);

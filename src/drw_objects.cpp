@@ -161,6 +161,8 @@ DRW_DBG("\n***************************** parsing table entry *******************
     DRW_DBG(" objSize in bits: "); DRW_DBG(objSize);
 
     numReactors = buf->getBitLong(); //BL
+    if (!buf->canHold(numReactors))
+        return false;
     DRW_DBG(", numReactors: "); DRW_DBG(numReactors); DRW_DBG("\n");
     if (version > DRW::AC1015) {//2004+
         xDictFlag = buf->getBit();
@@ -687,6 +689,8 @@ bool DRW_Block_Record::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs
     DRW_DBG("flags: "); DRW_DBG(flags); DRW_DBG(", ");
     if (version > DRW::AC1015) {//2004+ fails in 2007
         objectCount = buf->getBitLong(); //Number of objects owned by this block
+        if (!buf->canHold(objectCount))
+            return false;
         entMap.reserve(objectCount);
     }
     basePoint.x = buf->getBitDouble();
@@ -698,12 +702,14 @@ bool DRW_Block_Record::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs
 
     if (version > DRW::AC1014) {//2000+
         insertCount = 0;
-        while (duint8 i = buf->getRawChar8() != 0)
-            insertCount +=i;
+        while (buf->getRawChar8() != 0 && buf->isGood())
+            ++insertCount;
         UTF8STRING bkdesc = sBuf->getVariableText(version, false);
         DRW_DBG("Block description: "); DRW_DBG(bkdesc.c_str()); DRW_DBG("\n");
 
         duint32 prevData = buf->getBitLong();
+        if (!buf->canHold(prevData))
+            return false;
         for (unsigned int j= 0; j < prevData; ++j)
             buf->getRawChar8();
     }
