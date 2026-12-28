@@ -14,6 +14,8 @@
 #include "test_interface.h"
 #include <iostream>
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
 
 bool testLayerDefinitions() {
     std::cout << "\n=== Test: Layer Definitions ===" << std::endl;
@@ -357,6 +359,342 @@ bool testBinaryLayerColors() {
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// DIMSTYLE references to STYLE and BLOCK_RECORD entries
+
+class DimstyleWriter : public TestInterface {
+public:
+    dxfRW* dxfWriter;
+    std::vector<DRW_Dimstyle> styles;
+
+    virtual void writeTextstyles() {
+        DRW_Textstyle text;
+        text.name = "DimText";
+        dxfWriter->writeTextstyle(&text);
+    }
+    virtual void writeBlockRecords() {
+        for (const char* name : {"_OPEN", "_DOT", "_OBLIQUE", "_SMALL"})
+            dxfWriter->writeBlockRecord(name);
+    }
+    virtual void writeBlocks() {
+        for (const char* name : {"_OPEN", "_DOT", "_OBLIQUE", "_SMALL"}) {
+            DRW_Block block;
+            block.name = name;
+            dxfWriter->writeBlock(&block);
+        }
+    }
+    virtual void writeDimstyles() {
+        for (DRW_Dimstyle& style : styles)
+            dxfWriter->writeDimstyle(&style);
+    }
+};
+
+class DimstyleReader : public TestInterface {
+public:
+    std::vector<DRW_Dimstyle> styles;
+    virtual void addDimStyle(const DRW_Dimstyle& data) { styles.push_back(data); }
+};
+
+typedef std::vector<std::pair<int, std::string> > Tags;
+
+// Tags of the first table record of the given type and name in an ASCII DXF
+Tags findRecord(const char* filename, const std::string& type, const std::string& name) {
+    std::ifstream file(filename);
+    std::string code, value;
+    Tags record;
+    bool inType = false, named = false;
+    while (std::getline(file, code) && std::getline(file, value)) {
+        int c = std::atoi(code.c_str());
+        if (c == 0) {
+            if (inType && named)
+                return record;
+            record.clear();
+            inType = (value == type);
+            named = false;
+        } else if (inType) {
+            record.push_back(std::make_pair(c, value));
+            if (c == 2 && value == name)
+                named = true;
+        }
+    }
+    return Tags();
+}
+
+std::string tagValue(const Tags& tags, int code) {
+    for (const std::pair<int, std::string>& tag : tags)
+        if (tag.first == code)
+            return tag.second;
+    return "<none>";
+}
+
+bool check(bool& ok, const std::string& what, const std::string& got, const std::string& expected) {
+    if (got != expected) {
+        std::cout << "✗ Expected " << what << " '" << expected << "', got '" << got << "'" << std::endl;
+        ok = false;
+    }
+    return ok;
+}
+
+bool writeDimstyles(const char* filename, DRW::Version version, bool binary) {
+    dxfRW dxf(filename);
+    DimstyleWriter writer;
+    writer.dxfWriter = &dxf;
+
+    DRW_Dimstyle arrows;
+    arrows.name = "Arrows";
+    arrows.dimpost = "<> mm";
+    arrows.dimapost = "[]";
+    arrows.dimtxsty = "DimText";
+    arrows.dimblk = "_OPEN";
+    arrows.dimblk1 = "_dot";  // symbol names are case insensitive
+    arrows.dimblk2 = "_OBLIQUE";
+    arrows.dimldrblk = "_SMALL";
+    writer.styles.push_back(arrows);
+
+    DRW_Dimstyle plain;
+    plain.name = "Plain";
+    writer.styles.push_back(plain);
+
+    return dxf.write(&writer, version, binary);
+}
+
+bool readDimstyles(const char* filename, DimstyleReader& reader) {
+    dxfRW dxf(filename);
+    return dxf.read(&reader, false) && reader.styles.size() >= 2;
+}
+
+bool testDimstyleHandles() {
+    std::cout << "\n=== Test: Dimstyle References Written As Handles ===" << std::endl;
+
+    const char* filename = "test_dimstyle_handles.dxf";
+    bool ok = true;
+
+    for (DRW::Version version : {DRW::AC1012, DRW::AC1014, DRW::AC1015, DRW::AC1024}) {
+        if (!writeDimstyles(filename, version, false))
+            return false;
+
+        Tags style = findRecord(filename, "DIMSTYLE", "Arrows");
+        check(ok, "340", tagValue(style, 340),
+              tagValue(findRecord(filename, "STYLE", "DimText"), 5));
+        if (version > DRW::AC1014) {
+            check(ok, "341", tagValue(style, 341),
+                  tagValue(findRecord(filename, "BLOCK_RECORD", "_SMALL"), 5));
+            check(ok, "342", tagValue(style, 342),
+                  tagValue(findRecord(filename, "BLOCK_RECORD", "_OPEN"), 5));
+            check(ok, "343", tagValue(style, 343),
+                  tagValue(findRecord(filename, "BLOCK_RECORD", "_DOT"), 5));
+            check(ok, "344", tagValue(style, 344),
+                  tagValue(findRecord(filename, "BLOCK_RECORD", "_OBLIQUE"), 5));
+            for (int code : {5, 6, 7})
+                check(ok, "obsolete code", tagValue(style, code), "<none>");
+        } else {
+            check(ok, "R14 code 5", tagValue(style, 5), "_OPEN");
+            check(ok, "R14 code 6", tagValue(style, 6), "_dot");
+            check(ok, "R14 code 7", tagValue(style, 7), "_OBLIQUE");
+            for (int code : {341, 342, 343, 344})
+                check(ok, "R14 block handle", tagValue(style, code), "<none>");
+        }
+
+        Tags plain = findRecord(filename, "DIMSTYLE", "Plain");
+        check(ok, "default 340", tagValue(plain, 340),
+              tagValue(findRecord(filename, "STYLE", "Standard"), 5));
+        for (int code : {341, 342, 343, 344})
+            check(ok, "unset block handle", tagValue(plain, code), "<none>");
+    }
+
+    std::remove(filename);
+    if (ok)
+        std::cout << "✓ Dimstyle handle test passed" << std::endl;
+    return ok;
+}
+
+bool testDimstyleRoundTrip() {
+    std::cout << "\n=== Test: Dimstyle Round Trip ===" << std::endl;
+
+    const char* filename = "test_dimstyle_roundtrip.dxf";
+    bool ok = true;
+
+    for (DRW::Version version : {DRW::AC1009, DRW::AC1014, DRW::AC1015, DRW::AC1024}) {
+        for (bool binary : {false, true}) {
+            DimstyleReader reader;
+            if (!writeDimstyles(filename, version, binary) || !readDimstyles(filename, reader))
+                return false;
+
+            const DRW_Dimstyle& arrows = reader.styles[0];
+            const DRW_Dimstyle& plain = reader.styles[1];
+            bool handles = version > DRW::AC1014;  // else arrows are stored by name
+            check(ok, "dimblk", arrows.dimblk, "_OPEN");
+            check(ok, "dimblk1", arrows.dimblk1, handles ? "_DOT" : "_dot");
+            check(ok, "dimblk2", arrows.dimblk2, "_OBLIQUE");
+            if (version > DRW::AC1009)  // R12 has no text style code
+                check(ok, "dimtxsty", arrows.dimtxsty, "DimText");
+            // the leader block code is R2000+
+            check(ok, "dimldrblk", arrows.dimldrblk, handles ? "_SMALL" : "");
+            // nothing may leak into the next dimstyle
+            check(ok, "plain dimpost", plain.dimpost, "");
+            check(ok, "plain dimapost", plain.dimapost, "");
+            check(ok, "plain dimblk", plain.dimblk, "");
+            check(ok, "plain dimblk1", plain.dimblk1, "");
+            check(ok, "plain dimblk2", plain.dimblk2, "");
+            check(ok, "plain dimldrblk", plain.dimldrblk, "");
+        }
+    }
+
+    std::remove(filename);
+    if (ok)
+        std::cout << "✓ Dimstyle round trip test passed" << std::endl;
+    return ok;
+}
+
+bool testDimstyleUnknownNames() {
+    std::cout << "\n=== Test: Dimstyle Names Without Table Entry ===" << std::endl;
+
+    const char* filename = "test_dimstyle_unknown.dxf";
+    bool ok = true;
+    {
+        dxfRW dxf(filename);
+        DimstyleWriter writer;
+        writer.dxfWriter = &dxf;
+        DRW_Dimstyle style;
+        style.name = "Unknown";
+        style.dimtxsty = "NoSuchStyle";
+        style.dimblk = "NoSuchBlock";
+        style.dimldrblk = "NoSuchLeader";
+        writer.styles.push_back(style);
+        writer.styles.push_back(style);
+        if (!dxf.write(&writer, DRW::AC1015, false))
+            return false;
+    }
+
+    Tags style = findRecord(filename, "DIMSTYLE", "Unknown");
+    for (int code : {340, 341, 342})
+        check(ok, "unresolved handle", tagValue(style, code), "<none>");
+
+    // the arrow name is kept in the old code, as before
+    DimstyleReader reader;
+    if (!readDimstyles(filename, reader))
+        return false;
+    check(ok, "dimblk", reader.styles[0].dimblk, "NoSuchBlock");
+
+    std::remove(filename);
+    if (ok)
+        std::cout << "✓ Dimstyle unknown name test passed" << std::endl;
+    return ok;
+}
+
+class HexBlockNameWriter : public TestInterface {
+public:
+    dxfRW* dxfWriter;
+
+    virtual void writeBlockRecords() {
+        for (const char* name : {"_OPEN", "33", "36", "39"})
+            dxfWriter->writeBlockRecord(name);
+    }
+    virtual void writeDimstyles() {
+        DRW_Dimstyle style;
+        style.name = "Standard";
+        style.dimblk = "_OPEN";
+        style.dimblk1 = "33";
+        style.dimblk2 = "36";
+        style.dimldrblk = "39";
+        dxfWriter->writeDimstyle(&style);
+    }
+};
+
+bool testDimstyleBlockNamedLikeHandle() {
+    std::cout << "\n=== Test: Dimstyle Block Names Like Handles ===" << std::endl;
+
+    const char* filename = "test_dimstyle_hexnames.dxf";
+    bool ok = true;
+
+    for (DRW::Version version : {DRW::AC1015, DRW::AC1024}) {
+        for (bool binary : {false, true}) {
+            {
+                dxfRW dxf(filename);
+                HexBlockNameWriter writer;
+                writer.dxfWriter = &dxf;
+                if (!dxf.write(&writer, version, binary))
+                    return false;
+            }
+            // the handle of _OPEN must be the name of another block
+            if (!binary)
+                check(ok, "342", tagValue(findRecord(filename, "DIMSTYLE", "Standard"), 342), "33");
+
+            dxfRW dxf(filename);
+            DimstyleReader reader;
+            if (!dxf.read(&reader, false) || reader.styles.size() != 1)
+                return false;
+            check(ok, "dimblk", reader.styles[0].dimblk, "_OPEN");
+            check(ok, "dimblk1", reader.styles[0].dimblk1, "33");
+            check(ok, "dimblk2", reader.styles[0].dimblk2, "36");
+            check(ok, "dimldrblk", reader.styles[0].dimldrblk, "39");
+        }
+    }
+
+    std::remove(filename);
+    if (ok)
+        std::cout << "✓ Dimstyle handle-like block name test passed" << std::endl;
+    return ok;
+}
+
+// Third party and older files: any table order, names or dangling handles
+bool testDimstyleForeignFile() {
+    std::cout << "\n=== Test: Dimstyle Reading Other Writers ===" << std::endl;
+
+    const char* filename = "test_dimstyle_foreign.dxf";
+    bool ok = true;
+    {
+        std::ofstream file(filename);
+        file << "0\nSECTION\n2\nTABLES\n"
+                "0\nTABLE\n2\nBLOCK_RECORD\n5\n1\n70\n1\n"
+                "0\nBLOCK_RECORD\n5\n8a\n2\n_OPEN\n"
+                "0\nBLOCK_RECORD\n5\n8B\n2\nA1\n"
+                "0\nBLOCK_RECORD\n5\nA1\n2\n_OTHER\n"
+                "0\nBLOCK_RECORD\n5\n8C\n2\nC2\n0\nENDTAB\n"
+                "0\nTABLE\n2\nDIMSTYLE\n5\nA\n70\n3\n"
+                // handles, BLOCK_RECORD before and STYLE after this table
+                "0\nDIMSTYLE\n105\nB0\n2\nHandles\n340\n9B\n342\n8A\n"
+                // handles pointing nowhere, or the null handle
+                "0\nDIMSTYLE\n105\nB1\n2\nDangling\n340\nFF\n341\n0\n342\nFE\n343\nFD\n"
+                // older libdxfrw output: names everywhere
+                "0\nDIMSTYLE\n105\nB2\n2\nLegacy\n5\n_DOT\n340\nRomans\n341\n_SMALL\n"
+                // names that also read as hex numbers (340, 341), and a handle
+                // in use that is also the name of another block (342)
+                "0\nDIMSTYLE\n105\nB3\n2\nHexNames\n340\nacad\n341\nc2\n342\nA1\n"
+                "0\nDIMSTYLE\n105\nB4\n2\nNoTextStyle\n"
+                "0\nENDTAB\n"
+                "0\nTABLE\n2\nSTYLE\n5\n3\n70\n1\n"
+                "0\nSTYLE\n5\n9B\n2\nDimText\n70\n0\n"
+                "0\nSTYLE\n5\n9C\n2\nACAD\n70\n0\n"
+                // shape file entries have an empty name
+                "0\nSTYLE\n5\n9D\n2\n\n70\n1\n0\nENDTAB\n"
+                "0\nENDSEC\n0\nEOF\n";
+    }
+
+    DimstyleReader reader;
+    if (!readDimstyles(filename, reader) || reader.styles.size() != 5)
+        return false;
+
+    check(ok, "handle dimtxsty", reader.styles[0].dimtxsty, "DimText");
+    check(ok, "handle dimblk", reader.styles[0].dimblk, "_OPEN");
+    check(ok, "dangling dimtxsty", reader.styles[1].dimtxsty, "Standard");
+    check(ok, "dangling dimldrblk", reader.styles[1].dimldrblk, "");
+    check(ok, "dangling dimblk", reader.styles[1].dimblk, "");
+    check(ok, "dangling dimblk1", reader.styles[1].dimblk1, "");
+    check(ok, "legacy dimblk", reader.styles[2].dimblk, "_DOT");
+    check(ok, "legacy dimtxsty", reader.styles[2].dimtxsty, "Romans");
+    check(ok, "legacy dimldrblk", reader.styles[2].dimldrblk, "_SMALL");
+    check(ok, "hex legacy dimtxsty", reader.styles[3].dimtxsty, "acad");
+    check(ok, "hex legacy dimldrblk", reader.styles[3].dimldrblk, "c2");
+    check(ok, "handle before name", reader.styles[3].dimblk, "_OTHER");
+    check(ok, "missing 340", reader.styles[4].dimtxsty, "Standard");
+
+    std::remove(filename);
+    if (ok)
+        std::cout << "✓ Dimstyle foreign file test passed" << std::endl;
+    return ok;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Table Objects Tests" << std::endl;
     std::cout << "=============================" << std::endl;
@@ -375,6 +713,21 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testBinaryLayerColors()) failedTests++;
+
+    totalTests++;
+    if (!testDimstyleHandles()) failedTests++;
+
+    totalTests++;
+    if (!testDimstyleRoundTrip()) failedTests++;
+
+    totalTests++;
+    if (!testDimstyleUnknownNames()) failedTests++;
+
+    totalTests++;
+    if (!testDimstyleForeignFile()) failedTests++;
+
+    totalTests++;
+    if (!testDimstyleBlockNamedLikeHandle()) failedTests++;
 
     std::cout << "\n=============================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;

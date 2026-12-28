@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <sstream>
 #include <cassert>
+#include <cstdlib>
 #include "intern/drw_textcodec.h"
 #include "intern/dxfreader.h"
 #include "intern/dxfwriter.h"
@@ -31,6 +32,51 @@
     secEntities,
     secObjects
 };*/
+
+namespace {
+
+//! symbol names are case insensitive
+std::string upperName(std::string name) {
+    std::transform(name.begin(), name.end(), name.begin(), ::toupper);
+    return name;
+}
+
+//! handle of a symbol table entry, 0 if unknown
+int findHandle(const std::map<std::string,int> &handles, const std::string &name) {
+    for (std::map<std::string,int>::const_iterator it=handles.begin(); it!=handles.end(); ++it) {
+        if (upperName(it->first) == upperName(name))
+            return it->second;
+    }
+    return 0;
+}
+
+bool isEntryName(const std::map<int,std::string> &names, const std::string &name) {
+    for (std::map<int,std::string>::const_iterator it=names.begin(); it!=names.end(); ++it) {
+        if (upperName(it->second) == upperName(name))
+            return true;
+    }
+    return false;
+}
+
+//! set name from a handle reference, leave it unchanged if the handle is unknown
+void resolveHandle(const std::string &ref, const std::map<int,std::string> &names,
+                   std::string &name) {
+    if (ref.empty())
+        return;
+    //older versions of this library wrote the name itself instead of the handle
+    if (ref.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos) {
+        name = ref;
+        return;
+    }
+    std::map<int,std::string>::const_iterator it =
+            names.find(static_cast<int>(std::strtoul(ref.c_str(), NULL, 16)));
+    if (it != names.end())
+        name = it->second;
+    else if (isEntryName(names, ref)) //such a name made of hex digits only
+        name = ref;
+}
+
+}
 
 dxfRW::dxfRW(const char* name){
     DRW_DBGSL(DRW_dbg::NONE);
@@ -125,6 +171,8 @@ bool dxfRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin){
     iface->writeHeader(header);
     writer->writeString(0, "SECTION");
     entCount =FIRSTHANDLE;
+    blockMap.clear();
+    textStyleMap.clear();
     header.write(writer, version);
     writer->writeString(0, "ENDSEC");
     if (ver > DRW::AC1009) {
@@ -274,6 +322,7 @@ bool dxfRW::writeTextstyle(DRW_Textstyle *ent){
     }
     if (version > DRW::AC1009) {
         writer->writeString(5, toHexStr(++entCount));
+        textStyleMap[ent->name] = entCount;
     }
 
     if (version > DRW::AC1012) {
@@ -382,6 +431,13 @@ bool dxfRW::writeVport(DRW_Vport *ent){
     return true;
 }
 
+void dxfRW::writeHandleRef(int code, const std::map<std::string,int> &handles,
+                           const std::string &name){
+    int handle = findHandle(handles, name);
+    if (handle != 0)
+        writer->writeString(code, toHexStr(handle));
+}
+
 bool dxfRW::writeDimstyle(DRW_Dimstyle *ent){
     writer->writeString(0, "DIMSTYLE");
     if (!dimstyleStd) {
@@ -408,11 +464,14 @@ bool dxfRW::writeDimstyle(DRW_Dimstyle *ent){
         writer->writeUtf8String(3, ent->dimpost);
     if ( version == DRW::AC1009 || !(ent->dimapost.empty()) )
         writer->writeUtf8String(4, ent->dimapost);
-    if ( version == DRW::AC1009 || !(ent->dimblk.empty()) )
+    //R2000+ refers to arrow blocks by handle (341-344), before that by name.
+    //A name without a block record is still written here for R2000+
+    const bool blockHandles = version > DRW::AC1014;
+    if ( version == DRW::AC1009 || (!ent->dimblk.empty() && !(blockHandles && findHandle(blockMap, ent->dimblk))) )
         writer->writeUtf8String(5, ent->dimblk);
-    if ( version == DRW::AC1009 || !(ent->dimblk1.empty()) )
+    if ( version == DRW::AC1009 || (!ent->dimblk1.empty() && !(blockHandles && findHandle(blockMap, ent->dimblk1))) )
         writer->writeUtf8String(6, ent->dimblk1);
-    if ( version == DRW::AC1009 || !(ent->dimblk2.empty()) )
+    if ( version == DRW::AC1009 || (!ent->dimblk2.empty() && !(blockHandles && findHandle(blockMap, ent->dimblk2))) )
         writer->writeUtf8String(7, ent->dimblk2);
     writer->writeDouble(40, ent->dimscale);
     writer->writeDouble(41, ent->dimasz);
@@ -492,10 +551,15 @@ bool dxfRW::writeDimstyle(DRW_Dimstyle *ent){
     if ( version > DRW::AC1018 && ent->dimfxlon !=0 )
         writer->writeBool(290, ent->dimfxlon);
     if (version > DRW::AC1009) {
-        writer->writeUtf8String(340, ent->dimtxsty);
+        writeHandleRef(340, textStyleMap, ent->dimtxsty);
+    }
+    if (blockHandles) {
+        writeHandleRef(341, blockMap, ent->dimldrblk);
+        writeHandleRef(342, blockMap, ent->dimblk);
+        writeHandleRef(343, blockMap, ent->dimblk1);
+        writeHandleRef(344, blockMap, ent->dimblk2);
     }
     if (version > DRW::AC1014) {
-        writer->writeUtf8String(341, ent->dimldrblk);
         writer->writeInt16(371, ent->dimlwd);
         writer->writeInt16(372, ent->dimlwe);
     }
@@ -1593,29 +1657,7 @@ bool dxfRW::writeTables() {
     iface->writeAppId();
     writer->writeString(0, "ENDTAB");
 
-    writer->writeString(0, "TABLE");
-    writer->writeString(2, "DIMSTYLE");
-    if (version > DRW::AC1009) {
-        writer->writeString(5, "A");
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "0");
-        }
-        writer->writeString(100, "AcDbSymbolTable");
-    }
-    writer->writeInt16(70, 1); //end table def
-    if (version > DRW::AC1014) {
-        writer->writeString(100, "AcDbDimStyleTable");
-        writer->writeInt16(71, 1); //end table def
-    }
-    dimstyleStd =false;
-    iface->writeDimstyles();
-    if (!dimstyleStd) {
-        DRW_Dimstyle dsty;
-        dsty.name = "Standard";
-        writeDimstyle(&dsty);
-    }
-    writer->writeString(0, "ENDTAB");
-
+/* BLOCK_RECORD precedes DIMSTYLE, which references the block handles */
     if (version > DRW::AC1009) {
         writer->writeString(0, "TABLE");
         writer->writeString(2, "BLOCK_RECORD");
@@ -1659,6 +1701,29 @@ bool dxfRW::writeTables() {
     if (version > DRW::AC1009) {
         writer->writeString(0, "ENDTAB");
     }
+/*** DIMSTYLE ***/
+    writer->writeString(0, "TABLE");
+    writer->writeString(2, "DIMSTYLE");
+    if (version > DRW::AC1009) {
+        writer->writeString(5, "A");
+        if (version > DRW::AC1014) {
+            writer->writeString(330, "0");
+        }
+        writer->writeString(100, "AcDbSymbolTable");
+    }
+    writer->writeInt16(70, 1); //end table def
+    if (version > DRW::AC1014) {
+        writer->writeString(100, "AcDbDimStyleTable");
+        writer->writeInt16(71, 1); //end table def
+    }
+    dimstyleStd =false;
+    iface->writeDimstyles();
+    if (!dimstyleStd) {
+        DRW_Dimstyle dsty;
+        dsty.name = "Standard";
+        writeDimstyle(&dsty);
+    }
+    writer->writeString(0, "ENDTAB");
 return true;
 }
 
@@ -1953,6 +2018,9 @@ bool dxfRW::processTables() {
     int code;
     std::string sectionstr;
     bool more = true;
+    textStyleNames.clear();
+    blockRecordNames.clear();
+    pendingDimstyles.clear();
     while (reader->readRec(&code)) {
         DRW_DBG(code); DRW_DBG("\n");
         if (code == 0) {
@@ -1962,7 +2030,7 @@ bool dxfRW::processTables() {
                 more = reader->readRec(&code);
                 DRW_DBG(code); DRW_DBG("\n");
                 if (!more)
-                    return false; //wrong dxf file
+                    break; //wrong dxf file
                 if (code == 2) {
                     sectionstr = reader->getString();
                     DRW_DBG(sectionstr); DRW_DBG(" processHeader\n\n");
@@ -1984,12 +2052,50 @@ bool dxfRW::processTables() {
                     } else if (sectionstr == "DIMSTYLE") {
                         processDimStyle();
                     } else if (sectionstr == "BLOCK_RECORD") {
-//                        processBlockRecord();
+                        processBlockRecord();
                     }
                 }
             } else if (sectionstr == "ENDSEC") {
-                return true;  //found ENDSEC terminate
+                break;  //found ENDSEC terminate
             }
+        }
+    }
+    //dimstyles are sent last, the tables they reference may come after them
+    addPendingDimstyles();
+    return more;
+}
+
+void dxfRW::addPendingDimstyles() {
+    for (std::list<PendingDimstyle>::iterator it=pendingDimstyles.begin(); it!=pendingDimstyles.end(); ++it) {
+        DRW_Dimstyle &sty = it->style;
+        resolveHandle(it->refs[340], textStyleNames, sty.dimtxsty);
+        resolveHandle(it->refs[341], blockRecordNames, sty.dimldrblk);
+        resolveHandle(it->refs[342], blockRecordNames, sty.dimblk);
+        resolveHandle(it->refs[343], blockRecordNames, sty.dimblk1);
+        resolveHandle(it->refs[344], blockRecordNames, sty.dimblk2);
+        iface->addDimStyle(sty);
+    }
+    pendingDimstyles.clear();
+}
+
+bool dxfRW::processBlockRecord() {
+    DRW_DBG("dxfRW::processBlockRecord\n");
+    int code;
+    int handle = 0;
+    std::string name;
+    while (reader->readRec(&code)) {
+        DRW_DBG(code); DRW_DBG("\n");
+        if (code == 0) {
+            if (handle != 0 && !name.empty())
+                blockRecordNames[handle] = name;
+            if (reader->getString() == "ENDTAB")
+                return true;  //found ENDTAB terminate
+            handle = 0;
+            name.clear();
+        } else if (code == 5) {
+            handle = reader->getHandleString();
+        } else if (code == 2) {
+            name = reader->getUtf8String();
         }
     }
     return true;
@@ -2052,22 +2158,27 @@ bool dxfRW::processDimStyle() {
     int code;
     std::string sectionstr;
     bool reading = false;
-    DRW_Dimstyle dimSty;
+    PendingDimstyle dim;
     while (reader->readRec(&code)) {
         DRW_DBG(code); DRW_DBG("\n");
         if (code == 0) {
             if (reading)
-                iface->addDimStyle(dimSty);
+                pendingDimstyles.push_back(dim);
             sectionstr = reader->getString();
             DRW_DBG(sectionstr); DRW_DBG("\n");
             if (sectionstr == "DIMSTYLE") {
                 reading = true;
-                dimSty.reset();
+                dim.style.reset();
+                dim.refs.clear();
             } else if (sectionstr == "ENDTAB") {
                 return true;  //found ENDTAB terminate
             }
-        } else if (reading)
-            dimSty.parseCode(code, reader);
+        } else if (reading) {
+            if (code >= 340 && code <= 344)
+                dim.refs[code] = reader->getUtf8String(); //resolved later
+            else
+                dim.style.parseCode(code, reader);
+        }
     }
     return true;
 }
@@ -2081,13 +2192,17 @@ bool dxfRW::processTextStyle(){
     while (reader->readRec(&code)) {
         DRW_DBG(code); DRW_DBG("\n");
         if (code == 0) {
-            if (reading)
+            if (reading) {
+                if (TxtSty.handle != 0)
+                    textStyleNames[TxtSty.handle] = TxtSty.name;
                 iface->addTextStyle(TxtSty);
+            }
             sectionstr = reader->getString();
             DRW_DBG(sectionstr); DRW_DBG("\n");
             if (sectionstr == "STYLE") {
                 reading = true;
                 TxtSty.reset();
+                TxtSty.handle = 0;
             } else if (sectionstr == "ENDTAB") {
                 return true;  //found ENDTAB terminate
             }

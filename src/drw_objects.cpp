@@ -375,21 +375,7 @@ void DRW_Dimstyle::parseCode(int code, dxfReader *reader){
     case 290:
         dimfxlon = reader->getInt32();
         break;
-    case 340:
-        dimtxsty = reader->getUtf8String();
-        break;
-    case 341:
-        dimldrblk = reader->getUtf8String();
-        break;
-    case 342:
-        dimblk = reader->getUtf8String();
-        break;
-    case 343:
-        dimblk1 = reader->getUtf8String();
-        break;
-    case 344:
-        dimblk2 = reader->getUtf8String();
-        break;
+    //codes 340 to 344 are handles, resolved by dxfRW
     default:
         DRW_TableEntry::parseCode(code, reader);
         break;

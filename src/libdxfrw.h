@@ -13,6 +13,8 @@
 #ifndef LIBDXFRW_H
 #define LIBDXFRW_H
 
+#include <list>
+#include <map>
 #include <string>
 #include "drw_entities.h"
 #include "drw_objects.h"
@@ -84,6 +86,8 @@ private:
     bool processLType();
     bool processLayer();
     bool processDimStyle();
+    void addPendingDimstyles();
+    bool processBlockRecord();
     bool processTextStyle();
     bool processVports();
     bool processAppId();
@@ -118,6 +122,8 @@ private:
     bool writeBlocks();
     bool writeObjects();
     bool writeExtData(const std::vector<DRW_Variant*> &ed);
+    void writeHandleRef(int code, const std::map<std::string,int> &handles,
+                        const std::string &name);
     /*use version from dwgutil.h*/
     std::string toHexStr(int n);//RLZ removeme
 
@@ -139,6 +145,15 @@ private:
     bool writingBlock;
     int elParts;  /*!< parts munber when convert ellipse to polyline */
     std::map<std::string,int> blockMap;
+    std::map<std::string,int> textStyleMap;
+    /// dimstyle read from file, waiting for the entries its codes 340 to 344 refer to
+    struct PendingDimstyle {
+        DRW_Dimstyle style;
+        std::map<int,std::string> refs;
+    };
+    std::list<PendingDimstyle> pendingDimstyles;
+    std::map<int,std::string> textStyleNames;
+    std::map<int,std::string> blockRecordNames;
     std::vector<DRW_ImageDef*> imageDef;  /*!< imageDef list */
 
     int currHandle;
