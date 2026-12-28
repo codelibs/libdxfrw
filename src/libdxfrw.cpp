@@ -2327,49 +2327,52 @@ bool dxfRW::processEntities(bool isblock) {
             return false;  //first record in entities is 0
    }
     do {
-        if (nextentity == "ENDSEC" || nextentity == "ENDBLK") {
+        //a processor that reaches the end of file leaves nextentity empty
+        std::string entity;
+        entity.swap(nextentity);
+        if (entity == "ENDSEC" || entity == "ENDBLK") {
             return true;  //found ENDSEC or ENDBLK terminate
-        } else if (nextentity == "POINT") {
+        } else if (entity == "POINT") {
             processPoint();
-        } else if (nextentity == "LINE") {
+        } else if (entity == "LINE") {
             processLine();
-        } else if (nextentity == "CIRCLE") {
+        } else if (entity == "CIRCLE") {
             processCircle();
-        } else if (nextentity == "ARC") {
+        } else if (entity == "ARC") {
             processArc();
-        } else if (nextentity == "ELLIPSE") {
+        } else if (entity == "ELLIPSE") {
             processEllipse();
-        } else if (nextentity == "TRACE") {
+        } else if (entity == "TRACE") {
             processTrace();
-        } else if (nextentity == "SOLID") {
+        } else if (entity == "SOLID") {
             processSolid();
-        } else if (nextentity == "INSERT") {
+        } else if (entity == "INSERT") {
             processInsert();
-        } else if (nextentity == "LWPOLYLINE") {
+        } else if (entity == "LWPOLYLINE") {
             processLWPolyline();
-        } else if (nextentity == "POLYLINE") {
+        } else if (entity == "POLYLINE") {
             processPolyline();
-        } else if (nextentity == "TEXT") {
+        } else if (entity == "TEXT") {
             processText();
-        } else if (nextentity == "MTEXT") {
+        } else if (entity == "MTEXT") {
             processMText();
-        } else if (nextentity == "HATCH") {
+        } else if (entity == "HATCH") {
             processHatch();
-        } else if (nextentity == "SPLINE") {
+        } else if (entity == "SPLINE") {
             processSpline();
-        } else if (nextentity == "3DFACE") {
+        } else if (entity == "3DFACE") {
             process3dface();
-        } else if (nextentity == "VIEWPORT") {
+        } else if (entity == "VIEWPORT") {
             processViewport();
-        } else if (nextentity == "IMAGE") {
+        } else if (entity == "IMAGE") {
             processImage();
-        } else if (nextentity == "DIMENSION") {
+        } else if (entity == "DIMENSION") {
             processDimension();
-        } else if (nextentity == "LEADER") {
+        } else if (entity == "LEADER") {
             processLeader();
-        } else if (nextentity == "RAY") {
+        } else if (entity == "RAY") {
             processRay();
-        } else if (nextentity == "XLINE") {
+        } else if (entity == "XLINE") {
             processXline();
         } else {
             if (reader->readRec(&code)){
@@ -2915,9 +2918,12 @@ bool dxfRW::processObjects() {
             return false;  //first record in objects is 0
    }
     do {
-        if (nextentity == "ENDSEC") {
+        //a processor that reaches the end of file leaves nextentity empty
+        std::string entity;
+        entity.swap(nextentity);
+        if (entity == "ENDSEC") {
             return true;  //found ENDSEC terminate
-        } else if (nextentity == "IMAGEDEF") {
+        } else if (entity == "IMAGEDEF") {
             processImageDef();
         } else {
             if (reader->readRec(&code)){
