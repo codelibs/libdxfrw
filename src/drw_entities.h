@@ -747,12 +747,13 @@ class DRW_Vertex : public DRW_Point {
 public:
     DRW_Vertex() {
         eType = DRW::VERTEX;
-        stawidth = endwidth = bulge = 0;
+        stawidth = endwidth = bulge = tgdir = 0;
         vindex1 = vindex2 = vindex3 = vindex4 = 0;
         flags = identifier = 0;
     }
     DRW_Vertex(double sx, double sy, double sz, double b) {
-        stawidth = endwidth = 0;
+        eType = DRW::VERTEX;
+        stawidth = endwidth = tgdir = 0;
         vindex1 = vindex2 = vindex3 = vindex4 = 0;
         flags = identifier = 0;
         basePoint.x = sx;
@@ -809,6 +810,13 @@ public:
         vert->stawidth = v.stawidth;
         vert->endwidth = v.endwidth;
         vert->bulge = v.bulge;
+        vert->flags = v.flags;
+        vert->tgdir = v.tgdir;
+        vert->vindex1 = v.vindex1;
+        vert->vindex2 = v.vindex2;
+        vert->vindex3 = v.vindex3;
+        vert->vindex4 = v.vindex4;
+        vert->identifier = v.identifier;
         vertlist.push_back(vert);
     }
     void appendVertex (DRW_Vertex *v) {

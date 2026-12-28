@@ -15,6 +15,11 @@
 #include <iostream>
 #include <cstdio>
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 bool testLWPolyline() {
     std::cout << "\n=== Test: LWPolyline (Lightweight Polyline) ===" << std::endl;
@@ -412,6 +417,240 @@ bool testPolylineWithBulge() {
     return true;
 }
 
+// Raw group code/value pairs of an ASCII DXF file.
+typedef std::vector<std::pair<int, std::string> > Pairs;
+
+static std::string trim(const std::string& s) {
+    size_t b = s.find_first_not_of(" \t\r\n");
+    if (b == std::string::npos) return "";
+    size_t e = s.find_last_not_of(" \t\r\n");
+    return s.substr(b, e - b + 1);
+}
+
+static Pairs readPairs(const char* filename) {
+    Pairs pairs;
+    std::ifstream in(filename);
+    std::string code, value;
+    while (std::getline(in, code) && std::getline(in, value))
+        pairs.push_back(std::make_pair(std::atoi(code.c_str()), trim(value)));
+    return pairs;
+}
+
+// Every record (code 0) of the given type, as the values of one group code
+// joined with ','.
+static std::vector<std::string> recordValues(const Pairs& pairs,
+                                             const std::string& type, int code) {
+    std::vector<std::string> records;
+    bool inside = false;
+    for (size_t i = 0; i < pairs.size(); i++) {
+        if (pairs[i].first == 0) {
+            inside = pairs[i].second == type;
+            if (inside) records.push_back("");
+        } else if (inside && pairs[i].first == code) {
+            if (!records.back().empty()) records.back() += ",";
+            records.back() += pairs[i].second;
+        }
+    }
+    return records;
+}
+
+static bool expectValues(const char* what, const std::vector<std::string>& got,
+                         const std::vector<std::string>& expected) {
+    if (got == expected) return true;
+    std::cout << "✗ Expected " << what << ":";
+    for (size_t i = 0; i < expected.size(); i++)
+        std::cout << " [" << expected[i] << "]";
+    std::cout << ", got:";
+    for (size_t i = 0; i < got.size(); i++)
+        std::cout << " [" << got[i] << "]";
+    std::cout << std::endl;
+    return false;
+}
+
+static std::vector<std::string> list(const std::string& a) {
+    return std::vector<std::string>(1, a);
+}
+
+static std::vector<std::string> list(const std::string& a, const std::string& b) {
+    std::vector<std::string> v(1, a);
+    v.push_back(b);
+    return v;
+}
+
+// Writes one polyline and returns the raw pairs of the file.
+static Pairs writeAndScan(DRW_Polyline& poly, DRW::Version version) {
+    class Writer : public TestInterface {
+    public:
+        DRW_Polyline* poly;
+        dxfRW* dxfWriter;
+        virtual void writeEntities() { dxfWriter->writePolyline(poly); }
+    };
+
+    const char* filename = "test_polyline_raw.dxf";
+    dxfRW dxf(filename);
+    Writer writer;
+    writer.poly = &poly;
+    writer.dxfWriter = &dxf;
+    Pairs pairs;
+    if (dxf.write(&writer, version, false))
+        pairs = readPairs(filename);
+    std::remove(filename);
+    for (size_t i = 0; i < poly.vertlist.size(); i++)
+        delete poly.vertlist[i];
+    poly.vertlist.clear();
+    return pairs;
+}
+
+// Polyface with one position vertex and one face record.
+static void fillPolyface(DRW_Polyline& poly, int identifier) {
+    poly.flags = 64;
+    poly.vertexcount = 3;
+    poly.facecount = 1;
+    DRW_Vertex* position = new DRW_Vertex(1.0, 2.0, 3.0, 0.0);
+    position->flags = 192;
+    poly.appendVertex(position);
+    DRW_Vertex* face = new DRW_Vertex();
+    face->flags = 128;
+    face->vindex1 = 1;
+    face->vindex2 = 2;
+    face->vindex3 = 3;
+    face->identifier = identifier;
+    poly.appendVertex(face);
+}
+
+bool testPolylineSubclassMarkers() {
+    std::cout << "\n=== Test: Polyline and Vertex Subclass Markers ===" << std::endl;
+    bool ok = true;
+
+    const int polyFlags[] = {0, 8, 16};
+    const char* polyMarker[] = {"AcDb2dPolyline", "AcDb3dPolyline", "AcDbPolygonMesh"};
+    const char* vertexMarker[] = {"AcDb2dVertex", "AcDb3dPolylineVertex",
+                                  "AcDbPolygonMeshVertex"};
+    // a user-built vertex with flags 0 still needs the 3D or mesh bit
+    const char* vertexFlags[] = {"", "32", "64"};
+
+    for (int i = 0; i < 3; i++) {
+        DRW_Polyline poly;
+        poly.flags = polyFlags[i];
+        poly.appendVertex(new DRW_Vertex(1.0, 2.0, 0.0, 0.0));
+        Pairs pairs = writeAndScan(poly, DRW::AC1015);
+        ok &= expectValues("POLYLINE markers", recordValues(pairs, "POLYLINE", 100),
+                           list(std::string("AcDbEntity,") + polyMarker[i]));
+        ok &= expectValues("VERTEX markers", recordValues(pairs, "VERTEX", 100),
+                           list(std::string("AcDbEntity,AcDbVertex,") + vertexMarker[i]));
+        ok &= expectValues("VERTEX flags", recordValues(pairs, "VERTEX", 70),
+                           list(vertexFlags[i]));
+    }
+
+    DRW_Polyline poly;
+    fillPolyface(poly, 0);
+    Pairs pairs = writeAndScan(poly, DRW::AC1015);
+    ok &= expectValues("polyface markers", recordValues(pairs, "POLYLINE", 100),
+                       list("AcDbEntity,AcDbPolyFaceMesh"));
+    ok &= expectValues("polyface VERTEX markers", recordValues(pairs, "VERTEX", 100),
+                       list("AcDbEntity,AcDbVertex,AcDbPolyFaceMeshVertex",
+                            "AcDbEntity,AcDbFaceRecord"));
+    ok &= expectValues("polyface VERTEX flags", recordValues(pairs, "VERTEX", 70),
+                       list("192", "128"));
+    ok &= expectValues("polyface vertex count", recordValues(pairs, "POLYLINE", 71),
+                       list("3"));
+    ok &= expectValues("polyface face count", recordValues(pairs, "POLYLINE", 72),
+                       list("1"));
+
+    if (ok) std::cout << "✓ Subclass marker test passed" << std::endl;
+    return ok;
+}
+
+bool testPolylineCounts() {
+    std::cout << "\n=== Test: Polyline M/N Counts ===" << std::endl;
+    bool ok = true;
+
+    DRW_Polyline mesh;
+    mesh.flags = 16 | 32;
+    mesh.vertexcount = 4;
+    mesh.facecount = 5;
+    Pairs pairs = writeAndScan(mesh, DRW::AC1015);
+    ok &= expectValues("mesh M count", recordValues(pairs, "POLYLINE", 71), list("4"));
+    ok &= expectValues("mesh N count", recordValues(pairs, "POLYLINE", 72), list("5"));
+
+    DRW_Polyline plain;
+    plain.flags = 32; // closed in N means nothing without the mesh bit
+    pairs = writeAndScan(plain, DRW::AC1015);
+    ok &= expectValues("no M count", recordValues(pairs, "POLYLINE", 71), list(""));
+
+    if (ok) std::cout << "✓ Polyline count test passed" << std::endl;
+    return ok;
+}
+
+bool testPolylineVersionCodes() {
+    std::cout << "\n=== Test: Polyline Codes per DXF Version ===" << std::endl;
+    bool ok = true;
+
+    DRW_Polyline r12;
+    fillPolyface(r12, 7);
+    Pairs pairs = writeAndScan(r12, DRW::AC1009);
+    ok &= expectValues("R12 VERTEX markers", recordValues(pairs, "VERTEX", 100),
+                       list("", ""));
+    ok &= expectValues("R12 identifiers", recordValues(pairs, "VERTEX", 91),
+                       list("", ""));
+
+    DRW_Polyline r2000;
+    fillPolyface(r2000, 7);
+    pairs = writeAndScan(r2000, DRW::AC1015);
+    ok &= expectValues("R2000 identifiers", recordValues(pairs, "VERTEX", 91),
+                       list("", ""));
+
+    DRW_Polyline r2010;
+    fillPolyface(r2010, 7);
+    pairs = writeAndScan(r2010, DRW::AC1024);
+    ok &= expectValues("R2010 identifiers", recordValues(pairs, "VERTEX", 91),
+                       list("", "7"));
+
+    DRW_Polyline r2010zero;
+    fillPolyface(r2010zero, 0);
+    pairs = writeAndScan(r2010zero, DRW::AC1024);
+    ok &= expectValues("R2010 zero identifier", recordValues(pairs, "VERTEX", 91),
+                       list("", ""));
+
+    if (ok) std::cout << "✓ Polyline version codes test passed" << std::endl;
+    return ok;
+}
+
+bool testVertexCopy() {
+    std::cout << "\n=== Test: Vertex Defaults and addVertex ===" << std::endl;
+    bool ok = true;
+
+    DRW_Vertex built(1.0, 2.0, 3.0, 0.5);
+    if (built.eType != DRW::VERTEX || built.tgdir != 0.0) {
+        std::cout << "✗ Expected VERTEX with tgdir 0, got eType " << built.eType
+                  << " tgdir " << built.tgdir << std::endl;
+        ok = false;
+    }
+
+    DRW_Vertex source(1.0, 2.0, 3.0, 0.5);
+    source.flags = 130;
+    source.tgdir = 45.0;
+    source.vindex1 = 1;
+    source.vindex2 = 2;
+    source.vindex3 = -3;
+    source.vindex4 = 4;
+    source.identifier = 9;
+
+    DRW_Polyline poly;
+    poly.addVertex(source);
+    const DRW_Vertex* copy = poly.vertlist.at(0);
+    if (copy->flags != 130 || copy->tgdir != 45.0 || copy->vindex1 != 1 ||
+        copy->vindex2 != 2 || copy->vindex3 != -3 || copy->vindex4 != 4 ||
+        copy->identifier != 9) {
+        std::cout << "✗ Expected addVertex to keep all vertex fields" << std::endl;
+        ok = false;
+    }
+    delete copy;
+
+    if (ok) std::cout << "✓ Vertex copy test passed" << std::endl;
+    return ok;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Polyline and Spline Tests" << std::endl;
     std::cout << "===================================" << std::endl;
@@ -436,6 +675,18 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testPolylineWithBulge()) failedTests++;
+
+    totalTests++;
+    if (!testPolylineSubclassMarkers()) failedTests++;
+
+    totalTests++;
+    if (!testPolylineCounts()) failedTests++;
+
+    totalTests++;
+    if (!testPolylineVersionCodes()) failedTests++;
+
+    totalTests++;
+    if (!testVertexCopy()) failedTests++;
 
     std::cout << "\n===================================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;

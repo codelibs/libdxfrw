@@ -1691,10 +1691,11 @@ bool DRW_Vertex::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs, doub
         basePoint = buf->get3BitDouble();
         DRW_DBG("basePoint: "); DRW_DBGPT(basePoint.x, basePoint.y, basePoint.z);
     } else if (oType == 0x0E) { //PFACE FACE
-        vindex1 = buf->getBitShort();
-        vindex2 = buf->getBitShort();
-        vindex3 = buf->getBitShort();
-        vindex4 = buf->getBitShort();
+        flags = 128; //face record, not stored in DWG
+        vindex1 = buf->getSBitShort(); //negative: invisible edge
+        vindex2 = buf->getSBitShort();
+        vindex3 = buf->getSBitShort();
+        vindex4 = buf->getSBitShort();
     }
 
     ret = DRW_Entity::parseDwgEntHandle(version, buf);

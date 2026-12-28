@@ -764,10 +764,14 @@ bool dxfRW::writePolyline(DRW_Polyline *ent) {
     writer->writeString(0, "POLYLINE");
     writeEntity(ent);
     if (version > DRW::AC1009) {
-        if (ent->flags & 8 || ent->flags & 16)
-            writer->writeString(100, "AcDb2dPolyline");
-        else
+        if (ent->flags & 64)
+            writer->writeString(100, "AcDbPolyFaceMesh");
+        else if (ent->flags & 16)
+            writer->writeString(100, "AcDbPolygonMesh");
+        else if (ent->flags & 8)
             writer->writeString(100, "AcDb3dPolyline");
+        else
+            writer->writeString(100, "AcDb2dPolyline");
     } else
         writer->writeInt16(66, 1);
     writer->writeDouble(10, 0.0);
@@ -783,7 +787,7 @@ bool dxfRW::writePolyline(DRW_Polyline *ent) {
     if (ent->defendwidth != 0) {
         writer->writeDouble(41, ent->defendwidth);
     }
-    if (ent->flags & 16 || ent->flags & 32) {
+    if (ent->flags & (16 | 64)) {
         writer->writeInt16(71, ent->vertexcount);
         writer->writeInt16(72, ent->facecount);
     }
@@ -808,9 +812,23 @@ bool dxfRW::writePolyline(DRW_Polyline *ent) {
         DRW_Vertex *v = ent->vertlist.at(i);
         writer->writeString(0, "VERTEX");
         writeEntity(ent);
-        if (version > DRW::AC1009)
-            writer->writeString(100, "AcDbVertex");
-        if ( (v->flags & 128) && !(v->flags & 64) ) {
+        bool isFaceRecord = (v->flags & 128) && !(v->flags & 64);
+        if (version > DRW::AC1009) {
+            if (isFaceRecord) {
+                writer->writeString(100, "AcDbFaceRecord");
+            } else {
+                writer->writeString(100, "AcDbVertex");
+                if (ent->flags & 64)
+                    writer->writeString(100, "AcDbPolyFaceMeshVertex");
+                else if (ent->flags & 16)
+                    writer->writeString(100, "AcDbPolygonMeshVertex");
+                else if (ent->flags & 8)
+                    writer->writeString(100, "AcDb3dPolylineVertex");
+                else
+                    writer->writeString(100, "AcDb2dVertex");
+            }
+        }
+        if (isFaceRecord) {
             writer->writeDouble(10, 0);
             writer->writeDouble(20, 0);
             writer->writeDouble(30, 0);
@@ -825,8 +843,13 @@ bool dxfRW::writePolyline(DRW_Polyline *ent) {
             writer->writeDouble(41, v->endwidth);
         if (v->bulge != 0)
             writer->writeDouble(42, v->bulge);
-        if (v->flags != 0) {
-            writer->writeInt16(70, v->flags);
+        int vertexFlags = v->flags;
+        if (ent->flags & 8)
+            vertexFlags |= 32; //3D polyline vertex
+        if (ent->flags & 16)
+            vertexFlags |= 64; //polygon mesh vertex
+        if (vertexFlags != 0) {
+            writer->writeInt16(70, vertexFlags);
         }
         if (v->flags & 2) {
             writer->writeDouble(50, v->tgdir);
@@ -844,7 +867,7 @@ bool dxfRW::writePolyline(DRW_Polyline *ent) {
             if (v->vindex4 != 0) {
                 writer->writeInt16(74, v->vindex4);
             }
-            if ( !(v->flags & 64) ) {
+            if (isFaceRecord && version > DRW::AC1021 && v->identifier != 0) {
                 writer->writeInt32(91, v->identifier);
             }
         }
