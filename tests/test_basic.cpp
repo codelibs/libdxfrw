@@ -256,6 +256,88 @@ bool testBinaryDXF() {
     return success;
 }
 
+// Entities and objects whose group codes must have the width the binary reader expects:
+// a mismatch drops everything that follows, so a line is written last.
+class BinaryWidthsInterface : public TestInterface {
+public:
+    dxfRW* dxfWriter = nullptr;
+    int loopCount = 0;
+    int edgeCount = 0;
+    int vertexCount = 0;
+    std::string imageName;
+
+    virtual void writeEntities() {
+        DRW_Hatch hatch;
+        hatch.name = "SOLID";
+        hatch.solid = 1;
+        DRW_HatchLoop loop(0);
+        DRW_Line edge;
+        edge.secPoint.x = 10.0;
+        loop.objlist.push_back(&edge);
+        hatch.appendLoop(&loop);
+        dxfWriter->writeHatch(&hatch);
+        hatch.looplist.clear();  // the hatch does not own the stack loop
+
+        DRW_Leader leader;
+        DRW_Coord start(0.0, 0.0, 0.0), end(5.0, 5.0, 0.0);
+        leader.vertexlist.push_back(&start);
+        leader.vertexlist.push_back(&end);
+        dxfWriter->writeLeader(&leader);
+        leader.vertexlist.clear();
+
+        DRW_Image image;
+        // a one-character name defeats the reader's recovery for a 2-byte code 90
+        dxfWriter->writeImage(&image, "a");
+
+        DRW_Line line;
+        line.secPoint.x = 50.0;
+        dxfWriter->writeLine(&line);
+    }
+
+    virtual void addHatch(const DRW_Hatch *data) {
+        hatchCount++;
+        loopCount = data->looplist.size();
+        if (loopCount > 0) edgeCount = data->looplist.at(0)->objlist.size();
+    }
+    virtual void addLeader(const DRW_Leader *data) {
+        leaderCount++;
+        vertexCount = data->vertexlist.size();
+    }
+    virtual void linkImage(const DRW_ImageDef *data) { imageName = data->name; }
+};
+
+bool testBinaryGroupCodeWidths() {
+    std::cout << "\n=== Test: Binary DXF Group Code Widths ===" << std::endl;
+
+    const char* filename = "test_binary_widths.dxf";
+    const DRW::Version versions[] = {DRW::AC1012, DRW::AC1014, DRW::AC1015, DRW::AC1018,
+                                     DRW::AC1021, DRW::AC1024, DRW::AC1027};
+    bool success = true;
+
+    for (DRW::Version version : versions) {
+        dxfRW dxf(filename);
+        BinaryWidthsInterface writer;
+        writer.dxfWriter = &dxf;
+        BinaryWidthsInterface reader;
+        dxfRW dxfRead(filename);
+        if (!dxf.write(&writer, version, true) || !dxfRead.read(&reader, false)
+                || reader.hatchCount != 1 || reader.loopCount != 1 || reader.edgeCount != 1
+                || reader.leaderCount != 1 || reader.vertexCount != 2
+                || reader.imageCount != 1 || reader.imageName != "a"
+                || reader.lineCount != 1) {
+            std::cout << "✗ Binary round trip failed for version " << version
+                      << ": hatch=" << reader.hatchCount << " loops=" << reader.loopCount
+                      << " edges=" << reader.edgeCount << " leader=" << reader.leaderCount
+                      << " vertices=" << reader.vertexCount << " image=" << reader.imageCount
+                      << " imageName='" << reader.imageName << "' line=" << reader.lineCount
+                      << std::endl;
+            success = false;
+        }
+    }
+
+    return success;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Basic Tests" << std::endl;
     std::cout << "===================" << std::endl;
@@ -281,9 +363,15 @@ int main(int argc, char* argv[]) {
         failedTests++;
     }
 
+    totalTests++;
+    if (!testBinaryGroupCodeWidths()) {
+        failedTests++;
+    }
+
     // Clean up test files
     std::remove("test_output.dxf");
     std::remove("test_binary.dxf");
+    std::remove("test_binary_widths.dxf");
 
     std::cout << "\n===================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;

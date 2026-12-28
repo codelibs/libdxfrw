@@ -902,17 +902,17 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
         writer->writeInt16(70, ent->solid);
         writer->writeInt16(71, ent->associative);
         ent->loopsnum = ent->looplist.size();
-        writer->writeInt16(91, ent->loopsnum);
+        writer->writeInt32(91, ent->loopsnum);
         //write paths data
         for (int i = 0;  i< ent->loopsnum; i++){
             DRW_HatchLoop *loop = ent->looplist.at(i);
-            writer->writeInt16(92, loop->type);
+            writer->writeInt32(92, loop->type);
             if ( (loop->type & 2) == 2){
                 //RLZ: polyline boundary writeme
             } else {
                 //boundary path
                 loop->update();
-                writer->writeInt16(93, loop->numedges);
+                writer->writeInt32(93, loop->numedges);
                 for (int j = 0; j<loop->numedges; ++j) {
                     switch ( (loop->objlist.at(j))->eType) {
                     case DRW::LINE: {
@@ -954,7 +954,7 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
                         break;
                     }
                 }
-                writer->writeInt16(97, 0);
+                writer->writeInt32(97, 0);
             }
         }
         writer->writeInt16(75, ent->hstyle);
@@ -988,8 +988,7 @@ bool dxfRW::writeLeader(DRW_Leader *ent){
         writer->writeInt16(75, ent->hookflag);
         writer->writeDouble(40, ent->textheight);
         writer->writeDouble(41, ent->textwidth);
-        writer->writeDouble(76, ent->vertnum);
-        writer->writeDouble(76, ent->vertexlist.size());
+        writer->writeInt16(76, ent->vertexlist.size());
         for (unsigned int i=0; i<ent->vertexlist.size(); i++) {
             DRW_Coord *vert = ent->vertexlist.at(i);
             writer->writeDouble(10, vert->x);
@@ -1713,7 +1712,7 @@ bool dxfRW::writeObjects() {
             writer->writeString(5, (*it).first);
             writer->writeString(330, (*it).second);
             writer->writeString(100, "AcDbRasterImageDefReactor");
-            writer->writeInt16(90, 2); //version 2=R14 to v2010
+            writer->writeInt32(90, 2); //version 2=R14 to v2010
             writer->writeString(330, (*it).second);
         }
     }
@@ -1746,7 +1745,7 @@ bool dxfRW::writeObjects() {
         }
         writer->writeString(102, "}");
         writer->writeString(100, "AcDbRasterImageDef");
-        writer->writeInt16(90, 0); //version 0=R14 to v2010
+        writer->writeInt32(90, 0); //version 0=R14 to v2010
         writer->writeUtf8String(1, id->name);
         writer->writeDouble(10, id->u);
         writer->writeDouble(20, id->v);
