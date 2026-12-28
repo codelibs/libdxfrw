@@ -1131,7 +1131,7 @@ void DRW_LWPolyline::applyExtrusion(){
 void DRW_LWPolyline::parseCode(int code, dxfReader *reader){
     switch (code) {
     case 10: {
-        vertex = new DRW_Vertex2D();
+        vertex = owned.add(new DRW_Vertex2D());
         vertlist.push_back(vertex);
         vertex->x = reader->getDouble();
         break; }
@@ -1222,13 +1222,13 @@ bool DRW_LWPolyline::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
 
     if (vertexnum > 0) { //verify if is lwpol without vertex (empty)
         // add vertexs
-        vertex = new DRW_Vertex2D();
+        vertex = owned.add(new DRW_Vertex2D());
         vertex->x = buf->getRawDouble();
         vertex->y = buf->getRawDouble();
         vertlist.push_back(vertex);
         DRW_Vertex2D* pv = vertex;
         for (int i = 1; i< vertexnum; i++){
-            vertex = new DRW_Vertex2D();
+            vertex = owned.add(new DRW_Vertex2D());
             if (version < DRW::AC1015) {//14-
                 vertex->x = buf->getRawDouble();
                 vertex->y = buf->getRawDouble();
@@ -1735,7 +1735,7 @@ void DRW_Hatch::parseCode(int code, dxfReader *reader){
             plvert = pline->addVertex();
             plvert->x = reader->getDouble();
         } else if (spline) {
-            spline->controllist.push_back(new DRW_Coord());
+            spline->controllist.push_back(spline->owned.add(new DRW_Coord()));
             spline->controllist.back()->x = reader->getDouble();
         }
         break;
@@ -1749,7 +1749,7 @@ void DRW_Hatch::parseCode(int code, dxfReader *reader){
         if (line) line->secPoint.x = reader->getDouble();
         else if (ellipse) ellipse->secPoint.x = reader->getDouble();
         else if (spline) {
-            spline->fitlist.push_back(new DRW_Coord());
+            spline->fitlist.push_back(spline->owned.add(new DRW_Coord()));
             spline->fitlist.back()->x = reader->getDouble();
             spline->nfit = spline->fitlist.size();
         }
@@ -1821,13 +1821,13 @@ void DRW_Hatch::parseCode(int code, dxfReader *reader){
         loopsnum = reader->getInt32();
         break;
     case 92:
-        loop = new DRW_HatchLoop(reader->getInt32());
+        loop = owned.add(new DRW_HatchLoop(reader->getInt32()));
         looplist.push_back(loop);
         if (reader->getInt32() & 2) {
             ispol = true;
             clearEntities();
             pline = new DRW_LWPolyline;
-            loop->objlist.push_back(pline);
+            loop->objlist.push_back(loop->owned.add(pline));
         } else {
             ispol = false;
             clearEntities(); //drop a preceding polyline boundary
@@ -1910,7 +1910,7 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
 
     //read loops
     for (dint32 i = 0 ; i < loopsnum; ++i){
-        loop = new DRW_HatchLoop(buf->getBitLong());
+        loop = owned.add(new DRW_HatchLoop(buf->getBitLong()));
         havePixelSize |= loop->type & 4;
         if (!(loop->type & 2)){ //Not polyline
             dint32 numPathSeg = buf->getBitLong();
@@ -1956,7 +1956,7 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
                     }
                     for (dint32 j = 0; j < spline->ncontrol;++j){
                         // pt0 2RD 10 control point
-                        DRW_Coord* crd = new DRW_Coord(buf->get2RawDouble());
+                        DRW_Coord* crd = spline->owned.add(new DRW_Coord(buf->get2RawDouble()));
                         if(isRational)
                             crd->z =  buf->getBitDouble(); //RLZ: investigate how store weight
                         spline->controllist.push_back(crd);
@@ -1966,7 +1966,7 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
                         spline->fitlist.reserve(spline->nfit);
                         for (dint32 j = 0; j < spline->nfit;++j){
                             // Fitpoint 2RD 11
-                            DRW_Coord* crd = new DRW_Coord(buf->get2RawDouble());
+                            DRW_Coord* crd = spline->owned.add(new DRW_Coord(buf->get2RawDouble()));
                             spline->fitlist.push_back (crd);
                         }
                         spline->tgStart = buf->get2RawDouble();
@@ -1976,6 +1976,7 @@ bool DRW_Hatch::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
             }
         } else { //end not pline, start polyline
             pline = new DRW_LWPolyline;
+            loop->owned.add(pline);
             bool asBulge = buf->getBit();
             pline->flags = buf->getBit();//closed bit
             dint32 numVert = buf->getBitLong();
@@ -2103,7 +2104,7 @@ void DRW_Spline::parseCode(int code, dxfReader *reader){
         tolfit = reader->getDouble();
         break;
     case 10: {
-        controlpoint = new DRW_Coord();
+        controlpoint = owned.add(new DRW_Coord());
         controllist.push_back(controlpoint);
         controlpoint->x = reader->getDouble();
         break; }
@@ -2116,7 +2117,7 @@ void DRW_Spline::parseCode(int code, dxfReader *reader){
             controlpoint->z = reader->getDouble();
         break;
     case 11: {
-        fitpoint = new DRW_Coord();
+        fitpoint = owned.add(new DRW_Coord());
         fitlist.push_back(fitpoint);
         fitpoint->x = reader->getDouble();
         break; }
@@ -2194,7 +2195,7 @@ bool DRW_Spline::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
     }
     controllist.reserve(ncontrol);
     for (dint32 i= 0; i<ncontrol; ++i){
-        DRW_Coord* crd = new DRW_Coord(buf->get3BitDouble());
+        DRW_Coord* crd = owned.add(new DRW_Coord(buf->get3BitDouble()));
         controllist.push_back(crd);
         if (weight){
             DRW_DBG("\n w: "); DRW_DBG(buf->getBitDouble()); //RLZ Warning: D (BD or RD)
@@ -2202,7 +2203,7 @@ bool DRW_Spline::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
     }
     fitlist.reserve(nfit);
     for (dint32 i= 0; i<nfit; ++i){
-        DRW_Coord* crd = new DRW_Coord(buf->get3BitDouble());
+        DRW_Coord* crd = owned.add(new DRW_Coord(buf->get3BitDouble()));
         fitlist.push_back (crd);
     }
     if (DRW_DBGGL == DRW_dbg::DEBUG){
@@ -2768,7 +2769,7 @@ void DRW_Leader::parseCode(int code, dxfReader *reader){
         textwidth = reader->getDouble();
         break;
     case 10: {
-        vertexpoint = new DRW_Coord();
+        vertexpoint = owned.add(new DRW_Coord());
         vertexlist.push_back(vertexpoint);
         vertexpoint->x = reader->getDouble();
         break; }
@@ -2843,7 +2844,7 @@ bool DRW_Leader::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
 
     // add vertexs
     for (int i = 0; i< nPt; i++){
-        DRW_Coord* vertex = new DRW_Coord(buf->get3BitDouble());
+        DRW_Coord* vertex = owned.add(new DRW_Coord(buf->get3BitDouble()));
         vertexlist.push_back(vertex);
         DRW_DBG("\nvertex "); DRW_DBGPT(vertex->x, vertex->y, vertex->z);
     }
