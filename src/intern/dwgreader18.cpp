@@ -10,6 +10,8 @@
 **  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
 ******************************************************************************/
 
+#include <algorithm>
+#include <climits>
 #include <cstdlib>
 #include <iostream>
 #include <fstream>
@@ -107,7 +109,14 @@ void dwgReader18::parseSysPage(duint8 *decompSec, duint32 decompSize){
  //called ???: Section map: 0x4163003b
 bool dwgReader18::parseDataPage(dwgSectionInfo si/*, duint8 *dData*/){
     DRW_DBG("\nparseDataPage\n ");
-    objData = new duint8 [si.pageCount * si.maxSize];
+    //si.size is the extent later read from objData, and a page starting below
+    //it may decompress up to maxSize bytes. dwgBuffer sizes are int.
+    if (si.size > INT_MAX)
+        return false;
+    duint64 bufSize = std::max<duint64>(si.pageCount * si.maxSize, si.size + si.maxSize);
+    if (bufSize > INT_MAX)
+        return false;
+    objData = new duint8 [bufSize]();
 
     for (std::map<duint32, dwgPageInfo>::iterator it=si.pages.begin(); it!=si.pages.end(); ++it){
         dwgPageInfo pi = it->second;
@@ -160,6 +169,10 @@ bool dwgReader18::parseDataPage(dwgSectionInfo si/*, duint8 *dData*/){
         DRW_DBG("Calc header checksum= "); DRW_DBGH(calcsH);
         DRW_DBG("\nCalc data checksum= "); DRW_DBGH(calcsD); DRW_DBG("\n");
 
+        if (pi.startOffset + si.maxSize > bufSize) {
+            delete[]cData;
+            return false;
+        }
         duint8* oData = objData + pi.startOffset;
         pi.uSize = si.maxSize;
         DRW_DBG("decompresing "); DRW_DBG(pi.cSize); DRW_DBG(" bytes in "); DRW_DBG(pi.uSize); DRW_DBG(" bytes\n");
@@ -583,7 +596,7 @@ bool dwgReader18::readDwgTables(DRW_Header& hdr) {
         return false;
     bool ret = parseDataPage(si/*, objData*/);
     //global store for uncompressed data of all pages
-    uncompSize=si.size;
+    uncompSize = ret ? si.size : 0;
     if (ret) {
 
         dwgBuffer dataBuf(objData, uncompSize, &decoder);

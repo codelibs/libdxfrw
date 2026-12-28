@@ -45,6 +45,7 @@ class dwgReader18 : public dwgReader {
 public:
     dwgReader18(std::ifstream *stream, dwgR *p):dwgReader(stream, p){
         objData = NULL;
+        uncompSize = 0;
     }
     virtual ~dwgReader18(){
         if (objData != NULL)

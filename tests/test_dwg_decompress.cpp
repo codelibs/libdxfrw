@@ -1,0 +1,169 @@
+/******************************************************************************
+**  libDXFrw - DWG Decompressor Tests                                        **
+**                                                                           **
+**  Copyright (C) 2026 libdxfrw contributors                                 **
+**                                                                           **
+**  This library is free software, licensed under the terms of the GNU       **
+**  General Public License as published by the Free Software Foundation,     **
+**  either version 2 of the License, or (at your option) any later version.  **
+**  You should have received a copy of the GNU General Public License        **
+**  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
+******************************************************************************/
+
+/**
+ * Tests for the R2004 (AC1018) and R2007 (AC1021) DWG decompressors.
+ *
+ * Every case checks the whole output buffer: the expected bytes, followed by
+ * untouched filler up to and including a guard area past dsize. The input is
+ * followed by bytes that must never be used, so that reads past csize change
+ * the output.
+ */
+
+#include "intern/dwgutil.h"
+#include <iostream>
+#include <string>
+#include <vector>
+
+typedef std::vector<duint8> Bytes;
+
+static const duint8 UNTOUCHED = 0xCC;
+static const size_t GUARD = 16;
+
+static int totalTests = 0;
+static int failedTests = 0;
+
+static Bytes bytes(const std::string& s) {
+    return Bytes(s.begin(), s.end());
+}
+
+static void check(const char* name, int version, const Bytes& input,
+                  duint32 dsize, const Bytes& expected) {
+    Bytes in(input);
+    in.insert(in.end(), 32, 0xEE);
+    Bytes out(dsize + GUARD, UNTOUCHED);
+    duint32 csize = static_cast<duint32>(input.size());
+
+    std::cout << name << ": " << std::flush;
+    if (version == 18) {
+        dwgCompressor comp;
+        comp.decompress18(&in[0], &out[0], csize, dsize);
+    } else {
+        dwgCompressor::decompress21(&in[0], &out[0], csize, dsize);
+    }
+
+    Bytes want(expected);
+    want.resize(out.size(), UNTOUCHED);
+    totalTests++;
+    if (out == want) {
+        std::cout << "passed" << std::endl;
+    } else {
+        failedTests++;
+        size_t i = 0;
+        while (out[i] == want[i])
+            i++;
+        std::cout << "FAILED at output byte " << i << " (dsize " << dsize
+                  << "): expected " << int(want[i]) << ", got " << int(out[i])
+                  << std::endl;
+    }
+}
+
+static void testValid18() {
+    // 4 literals, overlapping back reference plus 2 literals, short back
+    // reference, end of stream
+    const duint8 in[] = {0x01, 'A', 'B', 'C', 'D',
+                         0x7E, 0x00, 'x', 'y',
+                         0x22, 0x04, 0x00,
+                         0x11, 0x00, 0x00};
+    check("18 literals and offsets", 18, Bytes(in, in + sizeof(in)), 16,
+          bytes("ABCDABCDABxyxyxy"));
+
+    // extended literal length (20) and extended back reference length (293)
+    Bytes ext(1, 0x00);
+    ext.push_back(0x02);
+    Bytes lit = bytes("abcdefghijklmnopqrst");
+    ext.insert(ext.end(), lit.begin(), lit.end());
+    const duint8 tail[] = {0x20, 0x00, 0x05, 0x4C, 0x00, 0x11, 0x00, 0x00};
+    ext.insert(ext.end(), tail, tail + sizeof(tail));
+    Bytes want;
+    for (size_t i = 0; i < 313; ++i)
+        want.push_back(lit[i % lit.size()]);
+    check("18 extended lengths", 18, ext, 313, want);
+}
+
+static void testValid21() {
+    // 8 literals, back reference of 4 at offset 8, 2 literals (stored reversed)
+    const duint8 in[] = {0x00, 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
+                         0x47, 0x02, 'x', 'y'};
+    check("21 literals and offsets", 21, Bytes(in, in + sizeof(in)), 14,
+          bytes("ABCDEFGHABCDyx"));
+
+    // a 7 byte literal chunk writes 7 bytes, in the order 6,5,1,2,3,4,0
+    const duint8 seven[] = {0x20, 0x00, 0x00, 0x07, 1, 2, 3, 4, 5, 6, 7};
+    const duint8 swapped[] = {7, 6, 2, 3, 4, 5, 1};
+    check("21 7 byte literal chunk", 21, Bytes(seven, seven + sizeof(seven)), 7,
+          Bytes(swapped, swapped + sizeof(swapped)));
+}
+
+static void testCorrupted18() {
+    const duint8 first[] = {0x0F, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                            11, 12, 13, 14, 15, 16, 17, 18, 0x11};
+    check("18 first literals exceed output", 18,
+          Bytes(first, first + sizeof(first)), 4, Bytes(first + 1, first + 5));
+
+    const duint8 mid[] = {0x01, 1, 2, 3, 4, 0x43, 0x00, 5, 6, 7, 0x11};
+    const duint8 midWant[] = {1, 2, 3, 4, 4, 4};
+    check("18 back reference and literals exceed output", 18,
+          Bytes(mid, mid + sizeof(mid)), 6, Bytes(midWant, midWant + 6));
+
+    const duint8 full[] = {0x01, 1, 2, 3, 4, 0x41, 0x00, 9, 0x11};
+    check("18 back reference after output is full", 18,
+          Bytes(full, full + sizeof(full)), 4, Bytes(full + 1, full + 5));
+
+    const duint8 shortIn[] = {0x0F, 1, 2, 3};
+    check("18 truncated literals", 18, Bytes(shortIn, shortIn + 4), 32,
+          Bytes(shortIn + 1, shortIn + 4));
+
+    check("18 truncated literal length", 18, Bytes(3, 0x00), 512, Bytes());
+    check("18 empty input", 18, Bytes(), 16, Bytes());
+    check("18 one byte input", 18, Bytes(1, 0x11), 16, Bytes());
+}
+
+static void testCorrupted21() {
+    Bytes over(21, 7);
+    over[0] = 0x0C; // 20 literals
+    check("21 literals exceed output", 21, over, 8, Bytes());
+
+    const duint8 past[] = {0x08, 1, 2}; // 16 literals, 2 available
+    check("21 literals exceed input", 21, Bytes(past, past + 3), 64, Bytes());
+
+    check("21 stream ends after literals", 21, bytes(std::string("\0ABCDEFGH", 9)),
+          64, bytes("ABCDEFGH"));
+
+    check("21 empty input", 21, Bytes(), 16, Bytes());
+}
+
+// Back references before the start of the output. Without the bounds checks
+// these read about 4 GB past the buffer and crash, so they run last.
+static void testBadOffset18() {
+    const duint8 equal[] = {0x01, 1, 2, 3, 4, 0x21, 0x10, 0x00, 0x11};
+    check("18 offset one before output start", 18,
+          Bytes(equal, equal + sizeof(equal)), 64, Bytes(equal + 1, equal + 5));
+
+    const duint8 far[] = {0x01, 1, 2, 3, 4, 0x21, 0x00, 0x3F, 0x11, 0x00, 0x00};
+    check("18 offset far before output start", 18,
+          Bytes(far, far + sizeof(far)), 64, Bytes(far + 1, far + 5));
+}
+
+int main() {
+    std::cout << "libdxfrw DWG Decompressor Tests" << std::endl;
+
+    testValid18();
+    testValid21();
+    testCorrupted18();
+    testCorrupted21();
+    testBadOffset18();
+
+    std::cout << "Tests: " << totalTests - failedTests << "/" << totalTests
+              << " passed" << std::endl;
+    return failedTests == 0 ? 0 : 1;
+}

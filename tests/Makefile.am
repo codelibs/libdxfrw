@@ -1,5 +1,5 @@
-TESTS = test_basic test_entities test_polylines test_text test_tables test_blocks test_versions test_errors test_dimensions test_annotations test_attributes
-check_PROGRAMS = test_basic test_entities test_polylines test_text test_tables test_blocks test_versions test_errors test_dimensions test_annotations test_attributes
+TESTS = test_basic test_entities test_polylines test_text test_tables test_blocks test_versions test_errors test_dimensions test_annotations test_attributes test_dwg_decompress
+check_PROGRAMS = test_basic test_entities test_polylines test_text test_tables test_blocks test_versions test_errors test_dimensions test_annotations test_attributes test_dwg_decompress
 
 test_basic_SOURCES = test_basic.cpp test_interface.h
 test_basic_CPPFLAGS = -I$(top_srcdir)/src -I$(top_srcdir)/tests
@@ -44,5 +44,9 @@ test_annotations_LDADD = $(top_builddir)/src/libdxfrw.la
 test_attributes_SOURCES = test_attributes.cpp test_interface.h
 test_attributes_CPPFLAGS = -I$(top_srcdir)/src -I$(top_srcdir)/tests
 test_attributes_LDADD = $(top_builddir)/src/libdxfrw.la
+
+test_dwg_decompress_SOURCES = test_dwg_decompress.cpp
+test_dwg_decompress_CPPFLAGS = -I$(top_srcdir)/src -I$(top_srcdir)/tests
+test_dwg_decompress_LDADD = $(top_builddir)/src/libdxfrw.la
 
 CLEANFILES = test_output.dxf test_binary.dxf test_*.dxf *.dxf

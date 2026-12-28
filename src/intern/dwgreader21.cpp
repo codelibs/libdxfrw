@@ -56,11 +56,15 @@ bool dwgReader21::readMetaData() {
 }
 
 bool dwgReader21::parseSysPage(duint64 sizeCompressed, duint64 sizeUncompressed, duint64 correctionFactor, duint64 offset, duint8 *decompData){
+    if (sizeCompressed > fileBuf->size() || correctionFactor > fileBuf->size())
+        return false;
     //round to 8
     duint64 alsize = (sizeCompressed + 7) &(-8);
     //minimum RS chunk:
-    duint32 chunks = (((alsize * correctionFactor)+238)/239);
+    duint64 chunks = (((alsize * correctionFactor)+238)/239);
     duint64 fpsize = chunks * 255;
+    if (fpsize > fileBuf->size() || sizeCompressed > chunks * 239)
+        return false;
 
     if (! fileBuf->setPosition(offset))
         return false;
@@ -81,6 +85,9 @@ bool dwgReader21::parseDataPage(dwgSectionInfo si, duint8 *dData){
         if (!fileBuf->setPosition(pi.address))
             return false;
 
+        if (pi.size > fileBuf->size() || pi.cSize > (pi.size / 255) * 251
+                || pi.startOffset > si.size)
+            return false;
         duint8 *tmpPageRaw = new duint8[pi.size];
         fileBuf->getBytes(tmpPageRaw, pi.size);
     #ifdef DRW_DBG_DUMP
@@ -93,7 +100,7 @@ bool dwgReader21::parseDataPage(dwgSectionInfo si, duint8 *dData){
     #endif
 
         duint8 *tmpPageRS = new duint8[pi.size];
-        duint8 chunks =pi.size / 255;
+        duint32 chunks =pi.size / 255;
         dwgRSCodec::decode251I(tmpPageRaw, tmpPageRS, chunks);
     #ifdef DRW_DBG_DUMP
         DRW_DBG("\nSection OBJECTS RS data=\n");
@@ -107,6 +114,8 @@ bool dwgReader21::parseDataPage(dwgSectionInfo si, duint8 *dData){
         DRW_DBG("\npage uncomp size: "); DRW_DBG(pi.uSize); DRW_DBG(" comp size: "); DRW_DBG(pi.cSize);
         DRW_DBG("\noffset: "); DRW_DBG(pi.startOffset);
         duint8 *pageData = dData + pi.startOffset;
+        if (pi.uSize > si.size - pi.startOffset)
+            pi.uSize = si.size - pi.startOffset;
         dwgCompressor::decompress21(tmpPageRS, pageData, pi.cSize, pi.uSize);
 
     #ifdef DRW_DBG_DUMP
@@ -260,8 +269,10 @@ bool dwgReader21::readFileHeader() {
     duint8 *SectionsMapData = new duint8[SectionsMapSizeUncompressed];
     dwgPageInfo sectionMap = sectionPageMapTmp[SectionsMapId];
     ret = parseSysPage(SectionsMapSizeCompressed, SectionsMapSizeUncompressed, SectionsMapCorrectionFactor, sectionMap.address, SectionsMapData);
-    if (!ret)
+    if (!ret) {
+        delete[]SectionsMapData;
         return false;
+    }
 
 //reads sections:
     //Note: compressed value are not stored in file then, commpresed field are use to store
@@ -357,8 +368,10 @@ bool dwgReader21::readDwgClasses(){
     DRW_DBG("\nprepare section of size "); DRW_DBG(si.size);DRW_DBG("\n");
     duint8 *tmpClassesData = new duint8[si.size];
     bool ret = dwgReader21::parseDataPage(si, tmpClassesData);
-    if (!ret)
+    if (!ret) {
+        delete[]tmpClassesData;
         return ret;
+    }
 
     dwgBuffer buff(tmpClassesData, si.size, &decoder);
     DRW_DBG("classes section sentinel= ");
@@ -443,8 +456,10 @@ bool dwgReader21::readDwgHandles(){
     DRW_DBG("\nprepare section of size "); DRW_DBG(si.size);DRW_DBG("\n");
     duint8 *tmpHandlesData = new duint8[si.size];
     bool ret = dwgReader21::parseDataPage(si, tmpHandlesData);
-    if (!ret)
+    if (!ret) {
+        delete[]tmpHandlesData;
         return ret;
+    }
 
     dwgBuffer dataBuf(tmpHandlesData, si.size, &decoder);
 
