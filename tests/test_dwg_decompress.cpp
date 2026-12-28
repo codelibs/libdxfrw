@@ -11,7 +11,8 @@
 ******************************************************************************/
 
 /**
- * Tests for the R2004 (AC1018) and R2007 (AC1021) DWG decompressors.
+ * Tests for the R2004 (AC1018) and R2007 (AC1021) DWG decompressors, and for
+ * element counts in R2000 (AC1015) and R2004 entities.
  *
  * Every case checks the whole output buffer: the expected bytes, followed by
  * untouched filler up to and including a guard area past dsize. The input is
@@ -19,6 +20,8 @@
  * the output.
  */
 
+#include "drw_entities.h"
+#include "intern/dwgbuffer.h"
 #include "intern/dwgutil.h"
 #include <iostream>
 #include <string>
@@ -154,6 +157,130 @@ static void testBadOffset18() {
           Bytes(far, far + sizeof(far)), 64, Bytes(far + 1, far + 5));
 }
 
+// Writes the bit-coded values of a DWG object, most significant bit first.
+struct BitWriter {
+    Bytes data;
+    int used = 0;
+
+    void bits(unsigned value, int count) {
+        while (count-- > 0) {
+            if (used % 8 == 0)
+                data.push_back(0);
+            data.back() |= ((value >> count) & 1) << (7 - used % 8);
+            ++used;
+        }
+    }
+    void rawLong(duint32 v) {
+        for (int i = 0; i < 4; ++i)
+            bits((v >> (8 * i)) & 0xFF, 8);
+    }
+    void zero() { bits(2, 2); }              // BS, BL or BD with value 0
+    void bitLong(dint32 v) { bits(0, 2); rawLong(v); }
+};
+
+// Common data of an AC1015 entity, up to where its own fields start.
+static BitWriter entityHeader() {
+    BitWriter w;
+    w.zero();           // object type
+    w.rawLong(0);       // object size
+    w.bits(0, 8);       // handle
+    w.zero();           // extended data size
+    w.bits(0, 1);       // graphics flag
+    w.bits(0, 2);       // entity mode
+    w.zero();           // reactors
+    w.bits(1, 1);       // no links
+    w.zero();           // color
+    w.zero();           // line type scale
+    w.bits(0, 4);       // line type and plot style flags
+    w.zero();           // invisibility
+    w.bits(0, 8);       // line weight
+    return w;
+}
+
+// The same for an AC1018 entity.
+static BitWriter entityHeader18() {
+    BitWriter w;
+    w.zero();           // object type
+    w.rawLong(0);       // object size
+    w.bits(0, 8);       // handle
+    w.zero();           // extended data size
+    w.bits(0, 1);       // graphics flag
+    w.bits(0, 2);       // entity mode
+    w.zero();           // reactors
+    w.bits(1, 1);       // no extension dictionary
+    w.zero();           // color
+    w.zero();           // line type scale
+    w.bits(0, 4);       // line type and plot style flags
+    w.zero();           // invisibility
+    w.bits(0, 8);       // line weight
+    return w;
+}
+
+struct InsertProbe : public DRW_Insert {
+    using DRW_Insert::parseDwg;
+};
+
+struct LWPolylineProbe : public DRW_LWPolyline {
+    using DRW_LWPolyline::parseDwg;
+};
+
+struct SplineProbe : public DRW_Spline {
+    using DRW_Spline::parseDwg;
+};
+
+static void expect(const char* name, bool ok) {
+    ++totalTests;
+    if (!ok) {
+        ++failedTests;
+        std::cout << "\u2717 " << name << std::endl;
+    }
+}
+
+// A count larger than the data left can hold must fail the entity before any
+// element is read; a negative one must not reach vector::reserve.
+static void testElementCounts() {
+    const dint32 counts[] = { -1, 100000 };
+    for (dint32 count : counts) {
+        BitWriter w = entityHeader();
+        w.zero();               // flags
+        w.bitLong(count);       // vertices
+        LWPolylineProbe pline;
+        dwgBuffer buf(w.data.data(), w.data.size());
+        bool parsed = pline.parseDwg(DRW::AC1015, &buf);
+        expect("lwpolyline vertex count", !parsed && pline.vertlist.empty());
+
+        BitWriter s = entityHeader();
+        s.bits(1, 2);           // scenario 1
+        s.bits(1, 8);
+        s.zero();               // degree
+        s.bits(0, 3);           // rational, closed, periodic
+        s.zero();               // knot tolerance
+        s.zero();               // control point tolerance
+        s.bitLong(count);       // knots
+        s.zero();               // control points
+        s.bits(0, 1);           // weight
+        SplineProbe spline;
+        dwgBuffer sbuf(s.data.data(), s.data.size());
+        parsed = spline.parseDwg(DRW::AC1015, &sbuf);
+        expect("spline knot count", !parsed && spline.knotslist.empty());
+    }
+}
+
+// An INSERT may own more attributes than fit in a byte.
+static void testManyAttributes() {
+    BitWriter w = entityHeader18();
+    w.zero(); w.zero(); w.zero();   // insertion point
+    w.bits(3, 2);                   // unit scale
+    w.zero();                       // angle
+    w.zero(); w.zero(); w.zero();   // extrusion
+    w.bits(1, 1);                   // has attributes
+    w.bitLong(300);
+    w.data.resize(w.data.size() + 400, 0);  // null handles
+    InsertProbe insert;
+    dwgBuffer buf(w.data.data(), w.data.size());
+    expect("insert with 300 attributes", insert.parseDwg(DRW::AC1018, &buf));
+}
+
 int main() {
     std::cout << "libdxfrw DWG Decompressor Tests" << std::endl;
 
@@ -162,6 +289,8 @@ int main() {
     testCorrupted18();
     testCorrupted21();
     testBadOffset18();
+    testElementCounts();
+    testManyAttributes();
 
     std::cout << "Tests: " << totalTests - failedTests << "/" << totalTests
               << " passed" << std::endl;

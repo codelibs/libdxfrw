@@ -1251,6 +1251,8 @@ int unkData=0;
         return ret;
     //last parsed is: XDic Missing Flag 2004+
     int numEntries = buf->getBitLong();
+    if (!buf->canHold(numEntries))
+        return false;
     DRW_DBG(" num entries: "); DRW_DBG(numEntries); DRW_DBG("\n");
     DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
 

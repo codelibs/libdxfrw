@@ -135,6 +135,10 @@ public:
     bool isGood(){return filestr->good();}
     bool getBytes(duint8 *buf, int size);
     int numRemainingBytes(){return (maxSize- filestr->getPos());}
+    //! false if the data left cannot hold count elements of at least one bit each
+    bool canHold(dint64 count){
+        return count >= 0 && count <= (static_cast<dint64>(numRemainingBytes()) + 1) * 8;
+    }
 
     duint16 crc8(duint16 dx,dint32 start,dint32 end);
     duint32 crc32(duint32 seed,dint32 start,dint32 end);
