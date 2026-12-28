@@ -1681,19 +1681,21 @@ bool DRW_Vertex::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs, doub
         else
             endwidth = buf->getBitDouble();
         bulge = buf->getBitDouble();
-        if (version > DRW::AC1021) //2010+
+        if (version > DRW::AC1021) { //2010+
             DRW_DBG("Vertex ID: "); DRW_DBG(buf->getBitLong());
-        tgdir = buf->getBitDouble();
+        }
+        tgdir = buf->getBitDouble() * ARAD; //degrees, as read from DXF
     } else if (oType == 0x0B || oType == 0x0C || oType == 0x0D) { //PFACE
         flags = buf->getRawChar8(); //RLZ: EC  unknown type
         DRW_DBG("flags value: "); DRW_DBG(flags);
         basePoint = buf->get3BitDouble();
         DRW_DBG("basePoint: "); DRW_DBGPT(basePoint.x, basePoint.y, basePoint.z);
     } else if (oType == 0x0E) { //PFACE FACE
-        vindex1 = buf->getBitShort();
-        vindex2 = buf->getBitShort();
-        vindex3 = buf->getBitShort();
-        vindex4 = buf->getBitShort();
+        flags = 128; //face record, not stored in DWG
+        vindex1 = buf->getSBitShort(); //negative: invisible edge
+        vindex2 = buf->getSBitShort();
+        vindex3 = buf->getSBitShort();
+        vindex4 = buf->getSBitShort();
     }
 
     ret = DRW_Entity::parseDwgEntHandle(version, buf);
