@@ -957,6 +957,7 @@ public:
         solid = hpattern = 1;
         deflines = doubleflag = 0;
         loop = NULL;
+        ispol = false;
         clearEntities();
     }
 
