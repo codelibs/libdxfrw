@@ -1395,9 +1395,9 @@ void DRW_Header::write(dxfWriter *writer, DRW::Version ver){
             writer->writeInt16(280, 0);
         writer->writeString(9, "$LWDISPLAY"); //RLZ bool flag, verify in bin version
         if (getInt("$LWDISPLAY", &varInt))
-            writer->writeInt16(290, varInt);
+            writer->writeBool(290, varInt);
         else
-            writer->writeInt16(290, 0);
+            writer->writeBool(290, 0);
         if (ver > DRW::AC1014) {
             writer->writeString(9, "$INSUNITS");
             if (getInt("$INSUNITS", &varInt))
@@ -1423,9 +1423,9 @@ void DRW_Header::write(dxfWriter *writer, DRW::Version ver){
             writer->writeString(1, "");
         writer->writeString(9, "$XEDIT"); //RLZ bool flag, verify in bin version
         if (getInt("$XEDIT", &varInt))
-            writer->writeInt16(290, varInt);
+            writer->writeBool(290, varInt);
         else
-            writer->writeInt16(290, 1);
+            writer->writeBool(290, 1);
         writer->writeString(9, "$CEPSNTYPE");
         if (getInt("$CEPSNTYPE", &varInt))
             writer->writeInt16(380, varInt);
@@ -1433,15 +1433,15 @@ void DRW_Header::write(dxfWriter *writer, DRW::Version ver){
             writer->writeInt16(380, 0);
         writer->writeString(9, "$PSTYLEMODE"); //RLZ bool flag, verify in bin version
         if (getInt("$PSTYLEMODE", &varInt))
-            writer->writeInt16(290, varInt);
+            writer->writeBool(290, varInt);
         else
-            writer->writeInt16(290, 1);
+            writer->writeBool(290, 1);
 //RLZ: here $FINGERPRINTGUID and $VERSIONGUID, do not add?
         writer->writeString(9, "$EXTNAMES"); //RLZ bool flag, verify in bin version
         if (getInt("$EXTNAMES", &varInt))
-            writer->writeInt16(290, varInt);
+            writer->writeBool(290, varInt);
         else
-            writer->writeInt16(290, 1);
+            writer->writeBool(290, 1);
         writer->writeString(9, "$PSVPSCALE");
         if (getDouble("$PSVPSCALE", &varDouble))
             writer->writeDouble(40, varDouble);
@@ -1449,9 +1449,9 @@ void DRW_Header::write(dxfWriter *writer, DRW::Version ver){
             writer->writeDouble(40, 0.0);
         writer->writeString(9, "$OLESTARTUP"); //RLZ bool flag, verify in bin version
         if (getInt("$OLESTARTUP", &varInt))
-            writer->writeInt16(290, varInt);
+            writer->writeBool(290, varInt);
         else
-            writer->writeInt16(290, 0);
+            writer->writeBool(290, 0);
     }
     if (ver > DRW::AC1015) {// and post v2004 vars
         writer->writeString(9, "$SORTENTS");
@@ -1477,9 +1477,9 @@ void DRW_Header::write(dxfWriter *writer, DRW::Version ver){
                 writer->writeInt16(280, 0);
         } else {
             if (getInt("$XCLIPFRAME", &varInt))
-                writer->writeInt16(290, varInt);
+                writer->writeBool(290, varInt);
             else
-                writer->writeInt16(290, 0);
+                writer->writeBool(290, 0);
         }
         writer->writeString(9, "$HALOGAP");
         if (getInt("$HALOGAP", &varInt))
@@ -1520,9 +1520,9 @@ void DRW_Header::write(dxfWriter *writer, DRW::Version ver){
     if (ver > DRW::AC1018) {// and post v2007 vars
         writer->writeString(9, "$CAMERADISPLAY"); //RLZ bool flag, verify in bin version
         if (getInt("$CAMERADISPLAY", &varInt))
-            writer->writeInt16(290, varInt);
+            writer->writeBool(290, varInt);
         else
-            writer->writeInt16(290, 0);
+            writer->writeBool(290, 0);
         writer->writeString(9, "$LENSLENGTH");
         if (getDouble("$LENSLENGTH", &varDouble))
             writer->writeDouble(40, varDouble);
@@ -1641,9 +1641,9 @@ void DRW_Header::write(dxfWriter *writer, DRW::Version ver){
             writer->writeInt16(280, 0);
         writer->writeString(9, "$REALWORLDSCALE"); //RLZ bool flag, verify in bin version
         if (getInt("$REALWORLDSCALE", &varInt))
-            writer->writeInt16(290, varInt);
+            writer->writeBool(290, varInt);
         else
-            writer->writeInt16(290, 1);
+            writer->writeBool(290, 1);
         writer->writeString(9, "$INTERFERECOLOR");
         if (getInt("$INTERFERECOLOR", &varInt))
             writer->writeInt16(62, varInt);
