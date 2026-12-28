@@ -137,7 +137,7 @@ bool dxfReaderBinary::readInt16() {
     type = INT32;
     char buffer[2];
     filestr->read(buffer,2);
-    intData = (int)((buffer[1] << 8) | buffer[0]);
+    intData = (short)(((unsigned char)buffer[1] << 8) | (unsigned char)buffer[0]);
     DRW_DBG(intData); DRW_DBG("\n");
     return (filestr->good());
 }

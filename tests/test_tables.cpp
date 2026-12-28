@@ -291,6 +291,72 @@ bool testLayersAndLineTypes() {
     return true;
 }
 
+bool testBinaryLayerColors() {
+    std::cout << "\n=== Test: Binary Layer Colors ===" << std::endl;
+
+    const char* filename = "test_binary_layer_colors.dxf";
+
+    {
+        dxfRW dxf(filename);
+        class LayerWriter : public TestInterface {
+        public:
+            virtual void writeLayers() {
+                DRW_Layer off;
+                off.name = "OFF";
+                off.color = -3;
+                dxfWriter->writeLayer(&off);
+
+                DRW_Layer high;
+                high.name = "HIGH";
+                high.color = 200;
+                dxfWriter->writeLayer(&high);
+            }
+            dxfRW* dxfWriter;
+        };
+
+        LayerWriter writer;
+        writer.dxfWriter = &dxf;
+        if (!dxf.write(&writer, DRW::AC1009, true)) {
+            std::cout << "✗ Failed to write binary layers" << std::endl;
+            return false;
+        }
+    }
+
+    {
+        class LayerReader : public TestInterface {
+        public:
+            LayerReader() : offColor(0), highColor(0) {}
+            int offColor;
+            int highColor;
+            virtual void addLayer(const DRW_Layer& data) {
+                layerCount++;
+                if (data.name == "OFF") offColor = data.color;
+                if (data.name == "HIGH") highColor = data.color;
+            }
+        };
+
+        dxfRW dxf(filename);
+        LayerReader reader;
+        if (!dxf.read(&reader, false)) {
+            std::cout << "✗ Failed to read binary layers" << std::endl;
+            std::remove(filename);
+            return false;
+        }
+
+        if (reader.offColor != -3 || reader.highColor != 200) {
+            std::cout << "✗ Expected colors -3 and 200, got " << reader.offColor
+                      << " and " << reader.highColor << std::endl;
+            std::remove(filename);
+            return false;
+        }
+
+        std::cout << "✓ Binary layer colors test passed" << std::endl;
+    }
+
+    std::remove(filename);
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Table Objects Tests" << std::endl;
     std::cout << "=============================" << std::endl;
@@ -306,6 +372,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testLayersAndLineTypes()) failedTests++;
+
+    totalTests++;
+    if (!testBinaryLayerColors()) failedTests++;
 
     std::cout << "\n=============================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;
