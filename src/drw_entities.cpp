@@ -1165,7 +1165,6 @@ void DRW_LWPolyline::parseCode(int code, dxfReader *reader){
         break;
     case 90:
         vertexnum = reader->getInt32();
-        vertlist.reserve(vertexnum);
         break;
     case 210:
         haveExtrusion = true;
@@ -1818,7 +1817,6 @@ void DRW_Hatch::parseCode(int code, dxfReader *reader){
         break;
     case 91:
         loopsnum = reader->getInt32();
-        looplist.reserve(loopsnum);
         break;
     case 92:
         loop = new DRW_HatchLoop(reader->getInt32());
