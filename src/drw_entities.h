@@ -1020,6 +1020,7 @@ private:
         if (loop) {
             pt = NULL;
             spline = new DRW_Spline;
+            weightnum = 0;
             loop->objlist.push_back(spline);
         }
     }
@@ -1032,6 +1033,7 @@ private:
     DRW_LWPolyline *pline;
     DRW_Point *pt;
     DRW_Vertex2D *plvert;
+    size_t weightnum;           /*!< spline edge weights read so far */
     bool ispol;
 };
 
