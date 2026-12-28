@@ -248,6 +248,57 @@ bool testBoundaryValues() {
     return true;
 }
 
+bool testInvalidElementCounts() {
+    std::cout << "\n=== Test: Invalid Element Counts ===" << std::endl;
+
+    const char* filename = "test_invalid_counts.dxf";
+
+    // Counts in group codes 73, 90 and 91 come from the file: negative or
+    // absurdly large values must not abort the read.
+    const char* counts[] = { "-1", "2000000000" };
+
+    class CountReader : public TestInterface {
+    public:
+        std::size_t dashes = 0;
+        std::size_t vertices = 0;
+        virtual void addLType(const DRW_LType& data) {
+            if (data.name == "BAD") dashes = data.path.size();
+        }
+        virtual void addLWPolyline(const DRW_LWPolyline& data) {
+            lwPolylineCount++;
+            vertices = data.vertlist.size();
+        }
+        virtual void addHatch(const DRW_Hatch*) { hatchCount++; }
+    };
+
+    for (const char* count : counts) {
+        {
+            std::ofstream out(filename);
+            out << "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLTYPE\n"
+                << "0\nLTYPE\n2\nBAD\n73\n" << count << "\n49\n1.0\n49\n-1.0\n"
+                << "0\nENDTAB\n0\nENDSEC\n"
+                << "0\nSECTION\n2\nENTITIES\n"
+                << "0\nLWPOLYLINE\n90\n" << count << "\n10\n1.0\n20\n2.0\n"
+                << "0\nHATCH\n91\n" << count << "\n"
+                << "0\nENDSEC\n0\nEOF\n";
+        }
+
+        dxfRW dxf(filename);
+        CountReader reader;
+        bool success = dxf.read(&reader, false);
+        std::remove(filename);
+
+        if (!success || reader.dashes != 2 || reader.vertices != 1
+                || reader.lwPolylineCount != 1 || reader.hatchCount != 1) {
+            std::cout << "✗ Read failed for element count " << count << std::endl;
+            return false;
+        }
+    }
+
+    std::cout << "✓ Invalid element counts test passed" << std::endl;
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Error Handling Tests" << std::endl;
     std::cout << "==============================" << std::endl;
@@ -272,6 +323,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testBoundaryValues()) failedTests++;
+
+    totalTests++;
+    if (!testInvalidElementCounts()) failedTests++;
 
     std::cout << "\n==============================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;
