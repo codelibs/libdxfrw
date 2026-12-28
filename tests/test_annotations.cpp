@@ -527,6 +527,13 @@ public:
         line->basePoint = DRW_Coord(40.0, -1.0, 0.0);
         line->secPoint = DRW_Coord(40.0, 0.0, 0.0);
         edgeLoop->objlist.push_back(line);
+
+        DRW_Ellipse* ellipse = new DRW_Ellipse();
+        ellipse->secPoint = DRW_Coord(10.0, 0.0, 0.0);  // major axis
+        ellipse->ratio = 0.5;
+        ellipse->endparam = 2.0;
+        ellipse->isccw = 0;  // clockwise
+        edgeLoop->objlist.push_back(ellipse);
         hatch.appendLoop(edgeLoop);
 
         dxfWriter->writeHatch(&hatch);
@@ -548,9 +555,11 @@ static bool checkHatchBoundaries(const HatchBoundaryInterface& read, DRW::Versio
     if (pline->vertlist[2]->y != 10.0 || pline->vertlist[2]->bulge != 0.0) return false;
 
     const DRW_HatchLoop* edges = read.loops[1];
-    if (edges->numedges != 3 || edges->objlist.size() != 3) return false;
+    if (edges->numedges != 4 || edges->objlist.size() != 4) return false;
     if (edges->objlist[0]->eType != DRW::SPLINE || edges->objlist[1]->eType != DRW::SPLINE
-            || edges->objlist[2]->eType != DRW::LINE) return false;
+            || edges->objlist[2]->eType != DRW::LINE
+            || edges->objlist[3]->eType != DRW::ELLIPSE) return false;
+    if (static_cast<DRW_Ellipse*>(edges->objlist[3])->isccw != 0) return false;
 
     DRW_Spline* rational = static_cast<DRW_Spline*>(edges->objlist[0]);
     if (rational->degree != 2 || rational->flags != 6) return false;

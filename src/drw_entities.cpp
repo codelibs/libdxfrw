@@ -1797,6 +1797,7 @@ void DRW_Hatch::parseCode(int code, dxfReader *reader){
         break;
     case 73:
         if (arc) arc->isccw = reader->getInt32();
+        else if (ellipse) ellipse->isccw = reader->getInt32();
         else if (pline) pline->flags = reader->getInt32();
         else if (spline && reader->getInt32()) spline->flags |= 4; //rational
         break;
