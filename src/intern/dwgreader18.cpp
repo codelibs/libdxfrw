@@ -157,8 +157,10 @@ bool dwgReader18::parseDataPage(dwgSectionInfo si/*, duint8 *dData*/){
 
         //get compresed data
         duint8 *cData = new duint8[pi.cSize];
-        if (!fileBuf->setPosition(pi.address+32))
+        if (!fileBuf->setPosition(pi.address+32)) {
+            delete[]cData;
             return false;
+        }
         fileBuf->getBytes(cData, pi.cSize);
 
         //calculate checksum
@@ -424,7 +426,7 @@ bool dwgReader18::readDwgHeader(DRW_Header& hdr){
         return false;
     bool ret = parseDataPage(si/*, objData*/);
     //global store for uncompressed data of all pages
-    uncompSize=si.size;
+    uncompSize = ret ? si.size : 0;
     if (ret) {
         dwgBuffer dataBuf(objData, si.size, &decoder);
         DRW_DBG("Header section sentinel= ");
@@ -452,7 +454,7 @@ bool dwgReader18::readDwgClasses(){
         return false;
     bool ret = parseDataPage(si/*, objData*/);
     //global store for uncompressed data of all pages
-    uncompSize=si.size;
+    uncompSize = ret ? si.size : 0;
     if (ret) {
 
     dwgBuffer dataBuf(objData, uncompSize, &decoder);
@@ -566,7 +568,7 @@ bool dwgReader18::readDwgHandles() {
         return false;
     bool ret = parseDataPage(si);
     //global store for uncompressed data of all pages
-    uncompSize=si.size;
+    uncompSize = ret ? si.size : 0;
     if (ret) {
 
         dwgBuffer dataBuf(objData, uncompSize, &decoder);
