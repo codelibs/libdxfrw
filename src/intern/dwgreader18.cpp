@@ -388,7 +388,7 @@ bool dwgReader18::readFileHeader() {
         secInfo.encrypted = buff3.getRawLong32();
         //encrypted (doc: 0 no, 1 yes, 2 unkn) on read: objects 0 and encrypted yes
         DRW_DBG("\nEncrypted= "); DRW_DBGH(secInfo.encrypted);
-        duint8 nameCStr[64];
+        duint8 nameCStr[65] = {0}; //a 64 byte name may have no terminator
         buff3.getBytes(nameCStr, 64);
         secInfo.name = reinterpret_cast<char*>(nameCStr);
         DRW_DBG("\nSection std::Name= "); DRW_DBG( secInfo.name.c_str() ); DRW_DBG("\n");
