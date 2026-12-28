@@ -791,6 +791,14 @@ bool testDwgVertexR2010() {
     return ok;
 }
 
+// Before R2010 there is no vertex ID, and the handles follow the data directly.
+bool testDwgVertexR2000() {
+    std::cout << "\n=== Test: DWG R2000 Vertex ===" << std::endl;
+    bool ok = checkDwgVertex2D(DRW::AC1015);
+    if (ok) std::cout << "✓ DWG R2000 vertex test passed" << std::endl;
+    return ok;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Polyline and Spline Tests" << std::endl;
     std::cout << "===================================" << std::endl;
@@ -833,6 +841,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testDwgVertexR2010()) failedTests++;
+
+    totalTests++;
+    if (!testDwgVertexR2000()) failedTests++;
 
     std::cout << "\n===================================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;
