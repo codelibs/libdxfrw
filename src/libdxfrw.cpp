@@ -173,6 +173,10 @@ bool dxfRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin){
     entCount =FIRSTHANDLE;
     blockMap.clear();
     textStyleMap.clear();
+    //kept until now: writeImage() hands these pointers to the caller
+    for (std::vector<DRW_ImageDef*>::iterator it=imageDef.begin(); it!=imageDef.end(); ++it)
+        delete *it;
+    imageDef.clear();
     header.write(writer, version);
     writer->writeString(0, "ENDSEC");
     if (ver > DRW::AC1009) {
@@ -1889,11 +1893,6 @@ bool dxfRW::writeObjects() {
         writer->writeInt16(280, id->loaded);
         writer->writeInt16(281, id->resolution);
     }
-    //no more needed imageDef, delete it
-    while (!imageDef.empty()) {
-       imageDef.pop_back();
-    }
-
     return true;
 }
 
