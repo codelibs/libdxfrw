@@ -12,7 +12,7 @@
 
 /**
  * Tests for the R2004 (AC1018) and R2007 (AC1021) DWG decompressors, and for
- * element counts in R2000 (AC1015) entities.
+ * element counts in R2000 (AC1015) and R2004 entities.
  *
  * Every case checks the whole output buffer: the expected bytes, followed by
  * untouched filler up to and including a guard area past dsize. The input is
@@ -197,6 +197,29 @@ static BitWriter entityHeader() {
     return w;
 }
 
+// The same for an AC1018 entity.
+static BitWriter entityHeader18() {
+    BitWriter w;
+    w.zero();           // object type
+    w.rawLong(0);       // object size
+    w.bits(0, 8);       // handle
+    w.zero();           // extended data size
+    w.bits(0, 1);       // graphics flag
+    w.bits(0, 2);       // entity mode
+    w.zero();           // reactors
+    w.bits(1, 1);       // no extension dictionary
+    w.zero();           // color
+    w.zero();           // line type scale
+    w.bits(0, 4);       // line type and plot style flags
+    w.zero();           // invisibility
+    w.bits(0, 8);       // line weight
+    return w;
+}
+
+struct InsertProbe : public DRW_Insert {
+    using DRW_Insert::parseDwg;
+};
+
 struct LWPolylineProbe : public DRW_LWPolyline {
     using DRW_LWPolyline::parseDwg;
 };
@@ -243,6 +266,21 @@ static void testElementCounts() {
     }
 }
 
+// An INSERT may own more attributes than fit in a byte.
+static void testManyAttributes() {
+    BitWriter w = entityHeader18();
+    w.zero(); w.zero(); w.zero();   // insertion point
+    w.bits(3, 2);                   // unit scale
+    w.zero();                       // angle
+    w.zero(); w.zero(); w.zero();   // extrusion
+    w.bits(1, 1);                   // has attributes
+    w.bitLong(300);
+    w.data.resize(w.data.size() + 400, 0);  // null handles
+    InsertProbe insert;
+    dwgBuffer buf(w.data.data(), w.data.size());
+    expect("insert with 300 attributes", insert.parseDwg(DRW::AC1018, &buf));
+}
+
 int main() {
     std::cout << "libdxfrw DWG Decompressor Tests" << std::endl;
 
@@ -252,6 +290,7 @@ int main() {
     testCorrupted21();
     testBadOffset18();
     testElementCounts();
+    testManyAttributes();
 
     std::cout << "Tests: " << totalTests - failedTests << "/" << totalTests
               << " passed" << std::endl;
