@@ -831,6 +831,8 @@ bool dxfRW::writeLWPolyline(DRW_LWPolyline *ent){
 bool dxfRW::writePolyline(DRW_Polyline *ent) {
     writer->writeString(0, "POLYLINE");
     writeEntity(ent);
+    //VERTEX and SEQEND are written from ent too, each taking a new handle
+    const duint32 handle = ent->handle;
     if (version > DRW::AC1009) {
         if (ent->flags & 64)
             writer->writeString(100, "AcDbPolyFaceMesh");
@@ -944,6 +946,7 @@ bool dxfRW::writePolyline(DRW_Polyline *ent) {
     }
     writer->writeString(0, "SEQEND");
     writeEntity(ent);
+    ent->handle = handle;
     return true;
 }
 

@@ -798,12 +798,31 @@ bool testDwgVertexR2000() {
     return ok;
 }
 
+// After writing, the polyline keeps the handle of its own record, not the one
+// of a VERTEX or SEQEND written after it.
+bool testPolylineHandle() {
+    std::cout << "\n=== Test: Polyline Handle After Writing ===" << std::endl;
+
+    DRW_Polyline poly;
+    poly.appendVertex(new DRW_Vertex(1.0, 2.0, 0.0, 0.0));
+    Pairs pairs = writeAndScan(poly, DRW::AC1015);
+    std::vector<std::string> written = recordValues(pairs, "POLYLINE", 5);
+    bool ok = written.size() == 1
+        && std::strtoul(written[0].c_str(), NULL, 16) == poly.handle;
+    std::cout << (ok ? "✓ Handle matches the POLYLINE record"
+                     : "✗ Handle does not match the POLYLINE record") << std::endl;
+    return ok;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Polyline and Spline Tests" << std::endl;
     std::cout << "===================================" << std::endl;
 
     int failedTests = 0;
     int totalTests = 0;
+
+    totalTests++;
+    if (!testPolylineHandle()) failedTests++;
 
     totalTests++;
     if (!testLWPolyline()) failedTests++;
