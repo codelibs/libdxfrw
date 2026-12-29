@@ -22,7 +22,9 @@
 
 #include "drw_entities.h"
 #include "intern/dwgbuffer.h"
+#include "intern/dwgreader15.h"
 #include "intern/dwgutil.h"
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -281,6 +283,39 @@ static void testManyAttributes() {
     expect("insert with 300 attributes", insert.parseDwg(DRW::AC1018, &buf));
 }
 
+struct PolylineProbe : public DRW_Polyline {
+    using DRW_Polyline::parseDwg;
+};
+
+class ChainReader : public dwgReader15 {
+public:
+    ChainReader(std::ifstream* stream) : dwgReader15(stream, NULL) {
+        version = DRW::AC1015;
+    }
+    bool readVertices(DRW_Polyline& pline) {
+        return readPlineVertex(pline, fileBuf);
+    }
+};
+
+// A vertex chain whose entities are all missing has to end.
+static void testMissingChainEntities() {
+    BitWriter w = entityHeader();
+    w.bits(0, 8);                   // owner
+    w.bits(0, 8);                   // extension dictionary
+    w.bits(0, 8);                   // layer
+    w.bits(0x51, 8); w.bits(1, 8);  // first vertex
+    w.bits(0x51, 8); w.bits(2, 8);  // last vertex
+    w.bits(0, 8);                   // SEQEND
+    PolylineProbe pline;
+    dwgBuffer buf(w.data.data(), w.data.size());
+    expect("polyline with two vertex handles",
+           pline.parseDwg(DRW::AC1015, &buf));
+
+    std::ifstream stream;
+    ChainReader reader(&stream);
+    expect("missing vertices end the chain", !reader.readVertices(pline));
+}
+
 int main() {
     std::cout << "libdxfrw DWG Decompressor Tests" << std::endl;
 
@@ -291,6 +326,7 @@ int main() {
     testBadOffset18();
     testElementCounts();
     testManyAttributes();
+    testMissingChainEntities();
 
     std::cout << "Tests: " << totalTests - failedTests << "/" << totalTests
               << " passed" << std::endl;
