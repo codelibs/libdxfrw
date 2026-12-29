@@ -85,6 +85,28 @@ public:
         }
     }
 
+    DRW_TableEntry& operator=(const DRW_TableEntry& e) {
+        if (this == &e)
+            return *this;
+        tType = e.tType;
+        handle = e.handle;
+        parentHandle = e.parentHandle;
+        name = e.name;
+        flags = e.flags;
+        oType = e.oType;
+        xDictFlag = e.xDictFlag;
+        numReactors = e.numReactors;
+        objSize = e.objSize;
+        curr = NULL;
+        for (std::vector<DRW_Variant*>::iterator it=extData.begin(); it!=extData.end(); ++it)
+            delete *it;
+        extData.clear();
+        for (std::vector<DRW_Variant*>::const_iterator it=e.extData.begin(); it!=e.extData.end(); ++it){
+            extData.push_back(new DRW_Variant(*(*it)));
+        }
+        return *this;
+    }
+
 protected:
     void parseCode(int code, dxfReader *reader);
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs=0) = 0;
