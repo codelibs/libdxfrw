@@ -347,7 +347,7 @@ std::string DRW_ConvDBCSTable::toUtf8(std::string *s) {
         } else if(c == 0x80 ){//1 byte table
             notFound = false;
             res += encodeNum(0x20AC);//euro sign
-        } else {//2 bytes
+        } else if (it+1 < s->end()) {//2 bytes
             ++it;
             int code = (c << 8) | (unsigned char )(*it);
             //the lead table ends at 0xFE
@@ -458,7 +458,7 @@ std::string DRW_Conv932Table::toUtf8(std::string *s) {
         } else if(c > 0xA0 && c < 0xE0 ){//1 byte table
             notFound = false;
             res += encodeNum(c + CPOFFSET932); //translate from table
-        } else {//2 bytes
+        } else if (it+1 < s->end()) {//2 bytes
             ++it;
             int code = (c << 8) | (unsigned char )(*it);
             int sta;

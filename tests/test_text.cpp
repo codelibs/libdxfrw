@@ -320,6 +320,24 @@ bool testUnconvertibleShiftJisText() {
     return success;
 }
 
+// A double byte string may be cut off after a lead byte.
+bool testLeadByteAtEnd() {
+    std::cout << "\n=== Test: Lead Byte At End ===" << std::endl;
+
+    bool success = true;
+    for (const char* cp : {"ANSI_932", "ANSI_936", "ANSI_949", "ANSI_950"}) {
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1015, false);
+        codec.setCodePage(cp, false);
+        std::string result = codec.toUtf8("a\x81");
+        // "a" and one replacement character
+        success = check(cp, result.substr(0, 1), "a") && result.size() > 1
+            && result.find('\0') == std::string::npos && success;
+    }
+    if (success) std::cout << "✓ Lead byte at end test passed" << std::endl;
+    return success;
+}
+
 // The codepage number of a DWG file header selects the conversion table.
 bool testDwgCodePageNumbers() {
     std::cout << "\n=== Test: DWG Codepage Numbers ===" << std::endl;
@@ -576,6 +594,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testCodecsAreIndependent()) failedTests++;
+
+    totalTests++;
+    if (!testLeadByteAtEnd()) failedTests++;
 
     totalTests++;
     if (!testDwgCodePageNumbers()) failedTests++;
