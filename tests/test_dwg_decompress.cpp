@@ -671,13 +671,12 @@ int main() {
     testManyAttributes();
     testMissingChainEntities();
     testLinkAfterPolyline();
-    // newest first: see the static version in DRW_TextCodec::setCodePage
-    testDimstyle(DRW::AC1027, "R2013");
-    testDimstyle(DRW::AC1024, "R2010");
-    testDimstyle(DRW::AC1021, "R2007");
-    testDimstyle(DRW::AC1018, "R2004");
-    testDimstyle(DRW::AC1015, "R2000");
     testDimstyle(DRW::AC1014, "R14");
+    testDimstyle(DRW::AC1015, "R2000");
+    testDimstyle(DRW::AC1018, "R2004");
+    testDimstyle(DRW::AC1021, "R2007");
+    testDimstyle(DRW::AC1024, "R2010");
+    testDimstyle(DRW::AC1027, "R2013");
     testDimstyleNames();
     testBigEndianShort();
 

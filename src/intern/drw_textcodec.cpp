@@ -230,8 +230,8 @@ std::string DRW_Converter::decodeText(int c){
     std::string res = "\\U+";
     std::string num;
 #if defined(__APPLE__)
-    std::string str(16, '\0');
-    snprintf (&(str[0]), 16, "%04X", c );
+    char str[16];
+    snprintf (str, sizeof(str), "%04X", c );
     num = str;
 #else
     std::stringstream ss;
@@ -351,7 +351,7 @@ std::string DRW_ConvDBCSTable::toUtf8(std::string *s) {
         } else if(c == 0x80 ){//1 byte table
             notFound = false;
             res += encodeNum(0x20AC);//euro sign
-        } else {//2 bytes
+        } else if (it+1 < s->end()) {//2 bytes
             ++it;
             int code = (c << 8) | (unsigned char )(*it);
             //the lead table ends at 0xFE
@@ -438,7 +438,7 @@ std::string DRW_Conv932Table::toUtf8(std::string *s) {
         } else if(c > 0xA0 && c < 0xE0 ){//1 byte table
             notFound = false;
             res += encodeNum(c + CPOFFSET932); //translate from table
-        } else {//2 bytes
+        } else if (it+1 < s->end()) {//2 bytes
             ++it;
             int code = (c << 8) | (unsigned char )(*it);
             int sta;
@@ -533,11 +533,20 @@ std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
         if (rc != static_cast<size_t>(-1) || error == E2BIG)
             continue;
         //replace what cannot be converted and go on with the next character
-        result += '?';
+        const char* start = in_ptr;
         do {
             ++in_ptr;
             --il;
         } while (fromUtf8 && il > 0 && (*in_ptr & 0xC0) == 0x80);
+        //a complete character of up to four hex digits is kept as \U+XXXX
+        const std::string skipped(start, in_ptr - start);
+        const unsigned char lead = skipped[0];
+        if (fromUtf8 && ((skipped.size() == 2 && (lead & 0xE0) == 0xC0)
+                      || (skipped.size() == 3 && (lead & 0xF0) == 0xE0))) {
+            int length;
+            result += decodeText(decodeNum(skipped, &length));
+        } else
+            result += '?';
     }
     iconv_close(ic);
     return result;
