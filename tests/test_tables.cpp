@@ -695,12 +695,43 @@ bool testDimstyleForeignFile() {
     return ok;
 }
 
+// AutoCAD leaves out DIMSTYLE groups that have their built-in imperial value,
+// which is "on" for DIMTIH (73) and DIMTOH (74), also in metric drawings.
+bool testDimstyleOmittedGroups() {
+    std::cout << "\n=== Test: Dimstyle Omitted Groups ===" << std::endl;
+
+    const char* filename = "test_dimstyle_omitted.dxf";
+    std::ofstream(filename) <<
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+        "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nDIMSTYLE\n70\n2\n"
+        "0\nDIMSTYLE\n2\nStandard\n70\n0\n"
+        "0\nDIMSTYLE\n2\nISO-25\n70\n0\n73\n0\n74\n0\n"
+        "0\nENDTAB\n0\nENDSEC\n0\nEOF\n";
+
+    DimstyleReader reader;
+    dxfRW dxf(filename);
+    bool ok = dxf.read(&reader, false);
+    std::remove(filename);
+
+    if (!ok || reader.styles.size() != 2
+        || reader.styles[0].dimtih != 1 || reader.styles[0].dimtoh != 1
+        || reader.styles[1].dimtih != 0 || reader.styles[1].dimtoh != 0) {
+        std::cout << "✗ Omitted or written DIMTIH/DIMTOH read wrongly" << std::endl;
+        return false;
+    }
+    std::cout << "✓ Omitted and written DIMTIH/DIMTOH read correctly" << std::endl;
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Table Objects Tests" << std::endl;
     std::cout << "=============================" << std::endl;
 
     int failedTests = 0;
     int totalTests = 0;
+
+    totalTests++;
+    if (!testDimstyleOmittedGroups()) failedTests++;
 
     totalTests++;
     if (!testLayerDefinitions()) failedTests++;
