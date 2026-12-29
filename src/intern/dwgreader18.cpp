@@ -67,7 +67,7 @@ duint32 dwgReader18::checksum(duint32 seed, duint8* data, duint32 sz){
 }
 
  //called: Section page map: 0x41630e3b
-void dwgReader18::parseSysPage(duint8 *decompSec, duint32 decompSize){
+bool dwgReader18::parseSysPage(duint8 *decompSec, duint32 decompSize){
     DRW_DBG("\nparseSysPage:\n ");
     duint32 compSize = fileBuf->getRawLong32();
     DRW_DBG("Compressed size= "); DRW_DBG(compSize); DRW_DBG(", "); DRW_DBGH(compSize);
@@ -81,6 +81,8 @@ void dwgReader18::parseSysPage(duint8 *decompSec, duint32 decompSize){
         hdrData[i]=0;
     duint32 calcsH = checksum(0, hdrData, 20);
     DRW_DBG("Calc hdr checksum= "); DRW_DBGH(calcsH);
+    if (compSize > fileBuf->size())
+        return false;
     duint8 *tmpCompSec = new duint8[compSize];
     fileBuf->getBytes(tmpCompSec, compSize);
     duint32 calcsD = checksum(calcsH, tmpCompSec, compSize);
@@ -104,6 +106,7 @@ void dwgReader18::parseSysPage(duint8 *decompSec, duint32 decompSize){
     } DRW_DBG("\n");
 #endif
     delete[]tmpCompSec;
+    return true;
 }
 
  //called ???: Section map: 0x4163003b
@@ -156,6 +159,8 @@ bool dwgReader18::parseDataPage(dwgSectionInfo si/*, duint8 *dData*/){
         DRW_DBG("\n      data checksum= "); DRW_DBGH(bufHdr.getRawLong32()); DRW_DBG("\n");
 
         //get compresed data
+        if (pi.cSize > fileBuf->size())
+            return false;
         duint8 *cData = new duint8[pi.cSize];
         if (!fileBuf->setPosition(pi.address+32)) {
             delete[]cData;
@@ -316,8 +321,14 @@ bool dwgReader18::readFileHeader() {
         DRW_DBG("Warning, bad page type, was expected 0x41630e3b instead of");  DRW_DBGH(pageType); DRW_DBG("\n");
         return false;
     }
+    //dwgBuffer sizes are int
+    if (decompSize > INT_MAX)
+        return false;
     duint8 *tmpDecompSec = new duint8[decompSize];
-    parseSysPage(tmpDecompSec, decompSize);
+    if (!parseSysPage(tmpDecompSec, decompSize)) {
+        delete[]tmpDecompSec;
+        return false;
+    }
 
 //parses "Section page map" decompresed data
     dwgBuffer buff2(tmpDecompSec, decompSize, &decoder);
@@ -359,8 +370,13 @@ bool dwgReader18::readFileHeader() {
         DRW_DBG("Warning, bad page type, was expected 0x4163003b instead of");  DRW_DBGH(pageType); DRW_DBG("\n");
         return false;
     }
+    if (decompSize > INT_MAX)
+        return false;
     tmpDecompSec = new duint8[decompSize];
-    parseSysPage(tmpDecompSec, decompSize);
+    if (!parseSysPage(tmpDecompSec, decompSize)) {
+        delete[]tmpDecompSec;
+        return false;
+    }
 
 //reads sections:
     DRW_DBG("\n*** dwgReader18: reads sections:");
