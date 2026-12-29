@@ -858,6 +858,8 @@ bool dwgReader::readPlineVertex(DRW_Polyline& pline, dwgBuffer *dbuf){
 
     if (version < DRW::AC1018) { //pre 2004
         duint32 nextH = pline.firstEH;
+        // not nextEntLink: that one belongs to the polyline itself
+        duint32 vertexLink = 0;
         while (nextH != 0){
             mit = ObjectMap.find(nextH);
             if (mit==ObjectMap.end()) {
@@ -885,14 +887,13 @@ bool dwgReader::readPlineVertex(DRW_Polyline& pline, dwgBuffer *dbuf){
                 ret2 = vt.parseDwg(version, &buff, bs, pline.basePoint.z);
                 delete[]tmpByteStr;
                 pline.addVertex(vt);
-                nextEntLink = vt.nextEntLink; \
-                prevEntLink = vt.prevEntLink;
+                vertexLink = vt.nextEntLink;
                 ret = ret && ret2;
             }
             if (nextH == pline.lastEH)
                 nextH = 0; //redundant, but prevent read errors
             else
-                nextH = nextEntLink;
+                nextH = vertexLink;
         }
     } else {//2004+
         for (std::list<duint32>::iterator it = pline.hadlesList.begin() ; it != pline.hadlesList.end(); ++it){
@@ -922,8 +923,6 @@ bool dwgReader::readPlineVertex(DRW_Polyline& pline, dwgBuffer *dbuf){
                 ret2 = vt.parseDwg(version, &buff, bs, pline.basePoint.z);
                 delete[]tmpByteStr;
                 pline.addVertex(vt);
-                nextEntLink = vt.nextEntLink; \
-                prevEntLink = vt.prevEntLink;
                 ret = ret && ret2;
             }
         }

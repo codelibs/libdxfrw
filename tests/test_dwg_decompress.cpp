@@ -24,6 +24,8 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgreader15.h"
 #include "intern/dwgutil.h"
+#include "test_interface.h"
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -181,16 +183,18 @@ struct BitWriter {
 };
 
 // Common data of an AC1015 entity, up to where its own fields start.
-static BitWriter entityHeader() {
+static BitWriter entityHeader(int type = 0, int handle = 0, bool noLinks = true) {
     BitWriter w;
-    w.zero();           // object type
+    w.bits(1, 2);       // object type, one byte
+    w.bits(type, 8);
     w.rawLong(0);       // object size
-    w.bits(0, 8);       // handle
+    w.bits(1, 8);       // handle, one byte
+    w.bits(handle, 8);
     w.zero();           // extended data size
     w.bits(0, 1);       // graphics flag
     w.bits(0, 2);       // entity mode
     w.zero();           // reactors
-    w.bits(1, 1);       // no links
+    w.bits(noLinks, 1); // no links
     w.zero();           // color
     w.zero();           // line type scale
     w.bits(0, 4);       // line type and plot style flags
@@ -295,7 +299,22 @@ public:
     bool readVertices(DRW_Polyline& pline) {
         return readPlineVertex(pline, fileBuf);
     }
+    // Reads the entity at loc and returns the handle its chain continues with
+    duint32 readEntity(duint32 loc, DRW_Interface& intfa) {
+        objHandle obj(0, 1, loc);
+        readDwgEntity(fileBuf, obj, intfa);
+        return nextEntLink;
+    }
 };
+
+// Appends an object with its size in front and returns where it starts.
+static duint32 addObject(Bytes& file, const BitWriter& w) {
+    duint32 loc = static_cast<duint32>(file.size());
+    file.push_back(w.data.size() & 0xFF);
+    file.push_back(w.data.size() >> 8);
+    file.insert(file.end(), w.data.begin(), w.data.end());
+    return loc;
+}
 
 // A vertex chain whose entities are all missing has to end.
 static void testMissingChainEntities() {
@@ -316,6 +335,53 @@ static void testMissingChainEntities() {
     expect("missing vertices end the chain", !reader.readVertices(pline));
 }
 
+// Reading the vertices of a polyline must not change which entity follows the
+// polyline in its block.
+static void testLinkAfterPolyline() {
+    Bytes file;
+
+    BitWriter p = entityHeader(15, 1, false);   // POLYLINE 2D
+    p.zero(); p.zero();             // flags, curve type
+    p.zero(); p.zero();             // start and end width
+    p.bits(1, 1);                   // thickness
+    p.zero();                       // elevation
+    p.bits(1, 1);                   // extrusion
+    p.bits(0, 8);                   // owner
+    p.bits(0, 8);                   // extension dictionary
+    p.bits(0x41, 8); p.bits(0, 8);  // previous entity
+    p.bits(0x41, 8); p.bits(4, 8);  // next entity
+    p.bits(0, 8);                   // layer
+    p.bits(0x51, 8); p.bits(2, 8);  // first vertex
+    p.bits(0x51, 8); p.bits(2, 8);  // last vertex
+    p.bits(0x31, 8); p.bits(3, 8);  // SEQEND
+    duint32 polylineLoc = addObject(file, p);
+
+    BitWriter v = entityHeader(10, 2);          // VERTEX 2D
+    v.bits(0, 8);                   // flags
+    v.zero(); v.zero(); v.zero();   // point
+    v.zero(); v.zero();             // start and end width
+    v.zero(); v.zero();             // bulge, tangent
+    v.bits(0, 8);                   // owner
+    v.bits(0, 8);                   // extension dictionary
+    v.bits(0, 8);                   // layer
+    duint32 vertexLoc = addObject(file, v);
+
+    const char* name = "test_dwg_chain.bin";
+    std::ofstream(name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(&file[0]), file.size());
+    {
+        std::ifstream stream(name, std::ios::binary);
+        ChainReader reader(&stream);
+        reader.ObjectMap[2] = objHandle(0, 2, vertexLoc);
+        TestInterface intfa;
+        duint32 next = reader.readEntity(polylineLoc, intfa);
+        expect("polyline read with its vertex",
+               intfa.polylineCount == 1 && reader.ObjectMap.empty());
+        expect("chain continues after the polyline", next == 4);
+    }
+    std::remove(name);
+}
+
 int main() {
     std::cout << "libdxfrw DWG Decompressor Tests" << std::endl;
 
@@ -327,6 +393,7 @@ int main() {
     testElementCounts();
     testManyAttributes();
     testMissingChainEntities();
+    testLinkAfterPolyline();
 
     std::cout << "Tests: " << totalTests - failedTests << "/" << totalTests
               << " passed" << std::endl;
