@@ -24,15 +24,11 @@ DRW_TextCodec::~DRW_TextCodec() {
 void DRW_TextCodec::setVersion(int v, bool dxfFormat){
     if (v == DRW::AC1009 || v == DRW::AC1006) {
         version = DRW::AC1009;
-        cp = "ANSI_1252";
-        setCodePage(&cp, dxfFormat);
+        useDefaultCodePage();
     } else if (v == DRW::AC1012 || v == DRW::AC1014
              || v == DRW::AC1015 || v == DRW::AC1018) {
         version = DRW::AC1015;
-//        if (cp.empty()) { //codepage not set, initialize
-            cp = "ANSI_1252";
-            setCodePage(&cp, dxfFormat);
-//        }
+        useDefaultCodePage();
     } else {
         version = DRW::AC1021;
         if (dxfFormat)
@@ -41,6 +37,13 @@ void DRW_TextCodec::setVersion(int v, bool dxfFormat){
             cp = "UTF-16";//RLZ: can be UCS2 or UTF-16 16bits per char
         setCodePage(&cp, dxfFormat);
     }
+}
+
+//used for pre-2007 files until they declare a codepage
+void DRW_TextCodec::useDefaultCodePage() {
+    cp = "ANSI_932";
+    delete conv;
+    conv = new DRW_ExtConverter("CP932");
 }
 
 void DRW_TextCodec::setVersion(std::string *v, bool dxfFormat){
@@ -59,11 +62,10 @@ void DRW_TextCodec::setCodePage(std::string *c, bool dxfFormat){
     cp = correctCodePage(*c);
     delete conv;
     if (version == DRW::AC1009 || version == DRW::AC1015) {
+        if (cp == "UTF-8" || cp == "UTF-16") //DXF older than 2007 are write in win codepages
+            cp = "ANSI_932";
         if (cp == "ANSI_874")
             conv = new DRW_ConvTable(DRW_Table874, CPLENGHTCOMMON);
-        else if (cp == "ANSI_932")
-            conv = new DRW_Conv932Table(DRW_Table932, DRW_LeadTable932,
-                                         DRW_DoubleTable932, CPLENGHT932);
         else if (cp == "ANSI_936")
             conv = new DRW_ConvDBCSTable(DRW_Table936, DRW_LeadTable936,
                                          DRW_DoubleTable936, CPLENGHT936);
@@ -77,6 +79,8 @@ void DRW_TextCodec::setCodePage(std::string *c, bool dxfFormat){
             conv = new DRW_ConvTable(DRW_Table1250, CPLENGHTCOMMON);
         else if (cp == "ANSI_1251")
             conv = new DRW_ConvTable(DRW_Table1251, CPLENGHTCOMMON);
+        else if (cp == "ANSI_1252")
+            conv = new DRW_ConvTable(DRW_Table1252, CPLENGHTCOMMON);
         else if (cp == "ANSI_1253")
             conv = new DRW_ConvTable(DRW_Table1253, CPLENGHTCOMMON);
         else if (cp == "ANSI_1254")
@@ -89,12 +93,9 @@ void DRW_TextCodec::setCodePage(std::string *c, bool dxfFormat){
             conv = new DRW_ConvTable(DRW_Table1257, CPLENGHTCOMMON);
         else if (cp == "ANSI_1258")
             conv = new DRW_ConvTable(DRW_Table1258, CPLENGHTCOMMON);
-        else if (cp == "UTF-8") { //DXF older than 2007 are write in win codepages
-            cp = "ANSI_1252";
-            conv = new DRW_ExtConverter("CP932");
-        } else {
-            conv = new DRW_ExtConverter("CP932");
-        }
+        else //ANSI_932
+            conv = new DRW_Conv932Table(DRW_Table932, DRW_LeadTable932,
+                                         DRW_DoubleTable932, CPLENGHT932);
     } else {
         if (dxfFormat)
             conv = new DRW_Converter(NULL, 0);//utf16 to utf8
@@ -227,12 +228,14 @@ std::string DRW_Converter::encodeText(std::string stmp){
 }
 
 std::string DRW_Converter::decodeText(int c){
+    if (c > 0xFFFF)
+        return "?";
     std::string res = "\\U+";
     std::string num;
 #if defined(__APPLE__)
     std::string str(16, '\0');
     snprintf (&(str[0]), 16, "%04X", c );
-    num = str;
+    num = str.c_str();
 #else
     std::stringstream ss;
     ss << std::uppercase << std::setfill('0') << std::setw(4) << std::hex << c;
@@ -270,25 +273,18 @@ std::string DRW_Converter::encodeNum(int c){
 ** returned 'b' is byte lenght of encoded char: 2,3 or 4
 **/
 int DRW_Converter::decodeNum(std::string s, int *b){
-    int code= 0;
-    unsigned char c = s.at(0);
-    if ( (c& 0xE0)  == 0xC0) { //2 bytes
-        code = ( c&0x1F)<<6;
-        code = (s.at(1) &0x3F) | code;
-        *b = 2;
-    } else if ( (c& 0xF0)  == 0xE0) { //3 bytes
-        code = ( c&0x0F)<<12;
-        code = ((s.at(1) &0x3F)<<6) | code;
-        code = (s.at(2) &0x3F) | code;
-        *b = 3;
-    } else if ( (c& 0xF8)  == 0xF0) { //4 bytes
-        code = ( c&0x07)<<18;
-        code = ((s.at(1) &0x3F)<<12) | code;
-        code = ((s.at(2) &0x3F)<<6) | code;
-        code = (s.at(3) &0x3F) | code;
-        *b = 4;
+    const unsigned char c = s.at(0);
+    const int length = (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3
+                     : (c & 0xF8) == 0xF0 ? 4 : 1;
+    int code = length == 1 ? 0xFFFD : c & (0x7F >> length);
+    for (int i = 1; i < length; ++i) {
+        if (i >= static_cast<int>(s.size()) || (s[i] & 0xC0) != 0x80) {
+            *b = i;
+            return 0xFFFD;
+        }
+        code = (code << 6) | (s[i] & 0x3F);
     }
-
+    *b = length;
     return code;
 }
 
@@ -372,17 +368,41 @@ std::string DRW_ConvDBCSTable::toUtf8(std::string *s) {
     return res;
 }
 
+//characters that other Shift-JIS variants use, and their CP932 counterparts
+static std::string toCp932Characters(std::string text) {
+    static const char* const pairs[][2] = {
+        {"\xC2\xA2", "\xEF\xBF\xA0"},         //cent
+        {"\xC2\xA3", "\xEF\xBF\xA1"},         //pound
+        {"\xC2\xA5", "\xEF\xBF\xA5"},         //yen
+        {"\xC2\xAC", "\xEF\xBF\xA2"},         //not
+        {"\xE2\x80\x94", "\xE2\x80\x95"},     //em dash
+        {"\xE2\x80\x96", "\xE2\x88\xA5"},     //double vertical line
+        {"\xE2\x80\xBE", "\xEF\xBF\xA3"},     //overline
+        {"\xE2\x88\x92", "\xEF\xBC\x8D"},     //minus
+        {"\xE3\x80\x9C", "\xEF\xBD\x9E"}      //wave dash
+    };
+    for (const auto& pair : pairs) {
+        const size_t length = std::strlen(pair[0]);
+        for (size_t pos = text.find(pair[0]); pos != std::string::npos;
+                pos = text.find(pair[0], pos)) {
+            text.replace(pos, length, pair[1]);
+        }
+    }
+    return text;
+}
+
 std::string DRW_Conv932Table::fromUtf8(std::string *s) {
+    const std::string text = toCp932Characters(*s);
     std::string result;
     bool notFound;
     int code;
 
     int j = 0;
-    for (unsigned int i=0; i < s->length(); i++) {
-        unsigned char c = s->at(i);
+    for (unsigned int i=0; i < text.length(); i++) {
+        unsigned char c = text.at(i);
         if (c > 0x7F) { //need to decode
-            result += s->substr(j,i-j);
-            std::string part1 = s->substr(i,4);
+            result += text.substr(j,i-j);
+            std::string part1 = text.substr(i,4);
             int l;
             code = decodeNum(part1, &l);
             j = i+l;
@@ -412,7 +432,7 @@ std::string DRW_Conv932Table::fromUtf8(std::string *s) {
                 result += decodeText(code);
         } //direct conversion
     }
-    result += s->substr(j);
+    result += text.substr(j);
 
     return result;
 }
@@ -486,29 +506,6 @@ std::string DRW_ConvUTF16::toUtf8(std::string *s){//RLZ: pending to write
     return res;
 }
 
-//characters that other Shift-JIS variants use, and their CP932 counterparts
-static std::string toCp932Characters(std::string text) {
-    static const char* const pairs[][2] = {
-        {"\xC2\xA2", "\xEF\xBF\xA0"},         //cent
-        {"\xC2\xA3", "\xEF\xBF\xA1"},         //pound
-        {"\xC2\xA5", "\xEF\xBF\xA5"},         //yen
-        {"\xC2\xAC", "\xEF\xBF\xA2"},         //not
-        {"\xE2\x80\x94", "\xE2\x80\x95"},     //em dash
-        {"\xE2\x80\x96", "\xE2\x88\xA5"},     //double vertical line
-        {"\xE2\x80\xBE", "\xEF\xBF\xA3"},     //overline
-        {"\xE2\x88\x92", "\xEF\xBC\x8D"},     //minus
-        {"\xE3\x80\x9C", "\xEF\xBD\x9E"}      //wave dash
-    };
-    for (const auto& pair : pairs) {
-        const size_t length = std::strlen(pair[0]);
-        for (size_t pos = text.find(pair[0]); pos != std::string::npos;
-                pos = text.find(pair[0], pos)) {
-            text.replace(pos, length, pair[1]);
-        }
-    }
-    return text;
-}
-
 std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
                                              const char *out_encode,
                                              const std::string *s) {
@@ -518,8 +515,6 @@ std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
 
     const bool fromUtf8 = std::strcmp(in_encode, "UTF8") == 0;
     std::string in = s->c_str(); //the text ends at the first NUL
-    if (fromUtf8)
-        in = toCp932Characters(in);
     std::string result;
     char *in_ptr = &in[0];
     size_t il = in.size();
@@ -622,5 +617,5 @@ std::string DRW_TextCodec::correctCodePage(const std::string& s) {
         return "UTF-16";
     }
 
-    return "ANSI_1252";
+    return "ANSI_932";
 }

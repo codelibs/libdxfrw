@@ -23,6 +23,7 @@ public:
 
 private:
     std::string correctCodePage(const std::string& s);
+    void useDefaultCodePage();
 
 private:
     int version;

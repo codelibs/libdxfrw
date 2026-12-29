@@ -14,6 +14,9 @@
 #include "test_interface.h"
 #include "intern/drw_textcodec.h"
 #include "intern/dwgbuffer.h"
+#include <algorithm>
+#include <fstream>
+#include <iterator>
 #include <vector>
 #include <iostream>
 #include <cstdio>
@@ -394,6 +397,7 @@ bool testShiftJisVariantCharacters() {
 
     DRW_TextCodec codec;
     codec.setVersion(DRW::AC1015, false);
+    codec.setCodePage("ANSI_932", false);
 
     const struct { const char* utf8; const char* cp932; } cases[] = {
         {"\xC2\xA2", "\x81\x91"},      // cent
@@ -413,6 +417,135 @@ bool testShiftJisVariantCharacters() {
         success = check(c.utf8, codec.fromUtf8(in), out) && success;
     }
     if (success) std::cout << "✓ Shift-JIS variant character test passed" << std::endl;
+    return success;
+}
+
+// A declared Western codepage is converted with its own table, an unknown one
+// is taken as Shift-JIS like a file without any.
+bool testDeclaredWesternCodePage() {
+    std::cout << "\n=== Test: Declared Western Codepage ===" << std::endl;
+
+    DRW_TextCodec codec;
+    codec.setVersion(DRW::AC1015, false);
+    codec.setCodePage("ANSI_1252", false);
+    const std::string utf8 = "Caf\xC3\xA9 \xC3\x98" "25 \xC2\xB1";
+    const std::string cp1252 = "Caf\xE9 \xD8" "25 \xB1";
+    bool success = check("write", codec.fromUtf8(utf8), cp1252);
+    success = check("read", codec.toUtf8(cp1252), utf8) && success;
+
+    codec.setCodePage("ANSI_999", false);
+    success = check("unknown codepage", codec.toUtf8("\x8E\xDA"), "\xE5\xB0\xBA") && success;
+    if (success) std::cout << "✓ Declared Western codepage test passed" << std::endl;
+    return success;
+}
+
+// What a table cannot encode is escaped, and malformed input does not throw.
+bool testTableEscapes() {
+    std::cout << "\n=== Test: Table Escapes ===" << std::endl;
+
+    bool success = true;
+    const struct { const char* cp; const char* utf8; const char* escaped; } cases[] = {
+        {"ANSI_932", "a\xC3\xA9z", "a\\U+00E9z"},
+        {"ANSI_1252", "a\xE5\xB0\xBAz", "a\\U+5C3Az"},
+        {"ANSI_936", "a\xC3\x98z", "a\\U+00D8z"},
+    };
+    for (const auto& c : cases) {
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1015, false);
+        codec.setCodePage(c.cp, false);
+        success = check(c.cp, codec.fromUtf8(c.utf8), c.escaped) && success;
+        success = check("read back", codec.toUtf8(c.escaped), c.utf8) && success;
+        try {
+            success = check("above U+FFFF", codec.fromUtf8("a\xF0\x9F\x98\x80z"), "a?z") && success;
+            success = check("cut off", codec.fromUtf8("a\xC3"), "a\\U+FFFD") && success;
+            success = check("stray byte", codec.fromUtf8("a\x80z"), "a\\U+FFFDz") && success;
+        } catch (const std::exception&) {
+            std::cout << "✗ " << c.cp << ": exception on malformed input" << std::endl;
+            success = false;
+        }
+    }
+    if (success) std::cout << "✓ Table escape test passed" << std::endl;
+    return success;
+}
+
+// The codepage written to the header is the one the text is encoded with.
+static bool roundTripOldDxf(const char* codePage, const std::string& text,
+                            const std::string& expectedName, const std::string& expectedBytes) {
+    const char* filename = "test_codepage.dxf";
+    class CodePageWriter : public TestInterface {
+    public:
+        virtual void writeHeader(DRW_Header& data) {
+            if (codePage)
+                data.addStr("$DWGCODEPAGE", codePage, 3);
+        }
+        virtual void writeEntities() {
+            DRW_Text entity;
+            entity.text = text;
+            dxfWriter->writeText(&entity);
+        }
+        dxfRW* dxfWriter;
+        const char* codePage;
+        std::string text;
+    };
+    class TextReader : public TestInterface {
+    public:
+        virtual void addText(const DRW_Text& data) { text = data.text; }
+        std::string text;
+    };
+
+    dxfRW out(filename);
+    CodePageWriter writer;
+    writer.dxfWriter = &out;
+    writer.codePage = codePage;
+    writer.text = text;
+    if (!out.write(&writer, DRW::AC1015, false))
+        return false;
+
+    std::ifstream file(filename, std::ios::binary);
+    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    file.close();
+    content.erase(std::remove(content.begin(), content.end(), '\r'), content.end());
+
+    dxfRW in(filename);
+    TextReader reader;
+    bool success = in.read(&reader, false);
+    std::remove(filename);
+    success = check("text", reader.text, text) && success;
+    if (content.find("$DWGCODEPAGE\n  3\n" + expectedName + "\n") == std::string::npos) {
+        std::cout << "✗ header does not declare " << expectedName << std::endl;
+        success = false;
+    }
+    if (content.find("\n" + expectedBytes + "\n") == std::string::npos) {
+        std::cout << "✗ text is not encoded as " << expectedName << std::endl;
+        success = false;
+    }
+    return success;
+}
+
+bool testOldDxfCodePage() {
+    std::cout << "\n=== Test: Old DXF Codepage ===" << std::endl;
+
+    // U+5C3A and U+00E9
+    bool success = roundTripOldDxf(nullptr, "\xE5\xB0\xBA \xC3\xA9", "ANSI_932", "\x8E\xDA \\U+00E9");
+    success = roundTripOldDxf("ANSI_1252", "\xE5\xB0\xBA \xC3\xA9", "ANSI_1252", "\\U+5C3A \xE9") && success;
+    if (success) std::cout << "✓ Old DXF codepage test passed" << std::endl;
+    return success;
+}
+
+// A pre-2007 file that names a Unicode codepage is still written in a Windows one.
+bool testUnicodeCodePageOfOldFile() {
+    std::cout << "\n=== Test: Unicode Codepage Of Old File ===" << std::endl;
+
+    bool success = true;
+    for (const char* cp : {"UTF-8", "UTF-16"}) {
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1015, false);
+        codec.setCodePage(cp, false);
+        success = check(cp, codec.getCodePage(), "ANSI_932") && success;
+        success = check("write", codec.fromUtf8("\xE5\xB0\xBA \xC3\xA9"), "\x8E\xDA \\U+00E9") && success;
+        success = check("read", codec.toUtf8("\x8E\xDA"), "\xE5\xB0\xBA") && success;
+    }
+    if (success) std::cout << "✓ Unicode codepage of old file test passed" << std::endl;
     return success;
 }
 
@@ -458,6 +591,18 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testShiftJisVariantCharacters()) failedTests++;
+
+    totalTests++;
+    if (!testDeclaredWesternCodePage()) failedTests++;
+
+    totalTests++;
+    if (!testTableEscapes()) failedTests++;
+
+    totalTests++;
+    if (!testOldDxfCodePage()) failedTests++;
+
+    totalTests++;
+    if (!testUnicodeCodePageOfOldFile()) failedTests++;
 
     std::cout << "\n==========================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;

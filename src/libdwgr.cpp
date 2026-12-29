@@ -265,6 +265,11 @@ bool dwgR::processDwg() {
         ret = ret2;
     }
 
+    //so that a pre-2007 file written from this one uses the same codepage
+    const std::string codePage = reader->getCodePage();
+    if (codePage.compare(0, 5, "ANSI_") == 0)
+        hdr.addStr("$DWGCODEPAGE", codePage, 3);
+
     iface->addHeader(&hdr);
 
     for (std::map<duint32, DRW_LType*>::iterator it=reader->ltypemap.begin(); it!=reader->ltypemap.end(); ++it) {

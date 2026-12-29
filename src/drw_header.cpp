@@ -150,7 +150,7 @@ void DRW_Header::write(dxfWriter *writer, DRW::Version ver){
     getStr("$ACADMAINTVER", &varStr);
 
     if (!getStr("$DWGCODEPAGE", &varStr)) {
-        varStr = "ANSI_1252";
+        varStr = ver < DRW::AC1021 ? "ANSI_932" : "ANSI_1252";
     }
     writer->writeString(9, "$DWGCODEPAGE");
     writer->setCodePage(&varStr);
