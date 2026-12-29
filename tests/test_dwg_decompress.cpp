@@ -26,6 +26,7 @@
 #include "intern/dwgutil.h"
 #include "test_interface.h"
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -300,6 +301,9 @@ public:
         return readPlineVertex(pline, fileBuf);
     }
     // Reads the entity at loc and returns the handle its chain continues with
+    void nameReferences() {
+        nameDimstyleReferences();
+    }
     duint32 readEntity(duint32 loc, DRW_Interface& intfa) {
         objHandle obj(0, 1, loc);
         readDwgEntity(fileBuf, obj, intfa);
@@ -382,6 +386,271 @@ static void testLinkAfterPolyline() {
     std::remove(name);
 }
 
+struct DimstyleProbe : public DRW_Dimstyle {
+    using DRW_Dimstyle::parseDwg;
+    using DRW_Dimstyle::dimtxstyH;
+    using DRW_Dimstyle::dimldrblkH;
+    using DRW_Dimstyle::dimblkH;
+    using DRW_Dimstyle::dimblk1H;
+    using DRW_Dimstyle::dimblk2H;
+};
+
+static void rawShort(BitWriter& w, duint16 v) {
+    w.bits(v & 0xFF, 8);
+    w.bits(v >> 8, 8);
+}
+static void bitShort(BitWriter& w, int v) {
+    w.bits(0, 2);
+    rawShort(w, static_cast<duint16>(v));
+}
+static void bitDouble(BitWriter& w, double v) {
+    unsigned char raw[8];
+    std::memcpy(raw, &v, 8);    // the test runs on little endian machines
+    w.bits(0, 2);
+    for (int i = 0; i < 8; ++i)
+        w.bits(raw[i], 8);
+}
+// TV up to R2004, TU from R2007 on
+static void text(BitWriter& w, DRW::Version version, const std::string& t) {
+    bitShort(w, static_cast<int>(t.size()));
+    for (char c : t) {
+        w.bits(static_cast<unsigned char>(c), 8);
+        if (version > DRW::AC1018)
+            w.bits(0, 8);
+    }
+}
+static void color(BitWriter& w, DRW::Version version, int index) {
+    bitShort(w, version < DRW::AC1018 ? index : 0);
+    if (version >= DRW::AC1018) {
+        w.bitLong(static_cast<dint32>(0xC3000000u | index));
+        w.bits(0, 8);
+    }
+}
+static void handleRef(BitWriter& w, int ref) {
+    w.bits(0x51, 8);    // hard pointer, one byte
+    w.bits(ref, 8);
+}
+
+// A DIMSTYLE object with a different value in every field, laid out as in the
+// Open Design Specification. endOfData is the object size in bits, which the
+// caller learns from a first pass.
+static BitWriter dimstyleObject(DRW::Version v, duint32 endOfData,
+                                duint32* sizeInBits, duint32* handleBits) {
+    const bool r14 = v < DRW::AC1015;
+    BitWriter w, str;
+    BitWriter& strings = v > DRW::AC1018 ? str : w;
+
+    if (v > DRW::AC1021) {          // object type
+        w.bits(0, 2); w.bits(69, 8);
+    } else {
+        bitShort(w, 69);
+    }
+    if (v > DRW::AC1014 && v < DRW::AC1024)
+        w.rawLong(endOfData);
+    w.bits(1, 8); w.bits(7, 8);     // handle
+    w.zero();                       // extended data size
+    if (r14)
+        w.rawLong(endOfData);
+    w.bitLong(1);                   // reactors
+    if (v > DRW::AC1015)
+        w.bits(0, 1);               // has an extension dictionary
+    if (v > DRW::AC1024)
+        w.bits(0, 1);               // no binary data
+
+    text(strings, v, "custom");     // name
+    if (v < DRW::AC1021) {
+        w.bits(1, 1);               // referenced
+        w.zero();                   // xref index
+        w.bits(1, 1);               // xref dependent
+    } else {
+        bitShort(w, 256);           // xref dependent
+    }
+
+    if (r14) {
+        const int bits1[] = {1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1}; // tol..soxd
+        for (int b : bits1)
+            w.bits(b, 1);
+        w.bits(3, 8);               // altd
+        w.bits(8, 8);               // zin
+        w.bits(1, 1); w.bits(0, 1); // sd1, sd2
+        const int chars[] = {2, 4, 5};      // tolj, just, fit
+        for (int c : chars)
+            w.bits(c, 8);
+        w.bits(1, 1);               // upt
+        const int chars2[] = {6, 7, 9, 11}; // tzin, altz, alttz, tad
+        for (int c : chars2)
+            w.bits(c, 8);
+        const int shorts[] = {12, 13, 14, 15, 16, 17}; // unit .. alttd
+        for (int i : shorts)
+            bitShort(w, i);
+        for (int i = 40; i <= 48; ++i)
+            bitDouble(w, i + 0.5);  // scale .. tm
+        for (int i = 140; i <= 147; ++i)
+            bitDouble(w, i + 0.5);  // txt .. gap
+        const char* names[] = {"post", "apost", "blk", "blk1", "blk2"};
+        for (const char* n : names)
+            text(strings, v, n);
+        color(w, v, 21); color(w, v, 22); color(w, v, 23);
+    } else {
+        text(strings, v, "post");
+        text(strings, v, "apost");
+        for (int i = 40; i <= 48; ++i)
+            bitDouble(w, i + 0.5);  // scale .. tm
+        if (v > DRW::AC1018) {
+            bitDouble(w, 49.5);     // fxl
+            bitDouble(w, 50.5);     // jog angle
+            bitShort(w, 1);         // text fill
+            color(w, v, 9);         // text fill color
+        }
+        const int bits1[] = {1, 0, 1, 0, 1, 1}; // tol .. se2
+        for (int b : bits1)
+            w.bits(b, 1);
+        bitShort(w, 11); bitShort(w, 8); bitShort(w, 3); // tad, zin, azin
+        if (v > DRW::AC1018)
+            bitShort(w, 1);         // arc symbol
+        for (int i = 140; i <= 147; ++i)
+            bitDouble(w, i + 0.5);  // txt .. gap
+        bitDouble(w, 148.5);        // altrnd
+        w.bits(1, 1);               // alt
+        bitShort(w, 24);            // altd
+        w.bits(0, 1); w.bits(1, 1); w.bits(0, 1); w.bits(1, 1); // tofl..soxd
+        color(w, v, 21); color(w, v, 22); color(w, v, 23);
+        // adec, dec, tdec, altu, alttd, aunit, frac, lunit, dsep, tmove, just
+        const int shorts[] = {31, 32, 33, 34, 35, 36, 37, 38, ',', 39, 4};
+        for (int i : shorts)
+            bitShort(w, i);
+        w.bits(1, 1); w.bits(0, 1); // sd1, sd2
+        const int shorts2[] = {2, 6, 7, 9};     // tolj, tzin, altz, alttz
+        for (int i : shorts2)
+            bitShort(w, i);
+        w.bits(1, 1);               // upt
+        bitShort(w, 5);             // fit
+        if (v > DRW::AC1018)
+            w.bits(1, 1);           // fxlon
+        if (v > DRW::AC1021) {
+            w.bits(0, 1);           // text direction
+            bitDouble(w, 1.5); text(strings, v, "mzs");
+            bitDouble(w, 2.5); text(strings, v, "mzs2");
+        }
+        bitShort(w, 25); bitShort(w, 30);       // lwd, lwe
+    }
+    w.bits(1, 1);                   // bit 0 of the flags
+
+    if (v > DRW::AC1018) {          // string stream: text, its size, a set bit
+        const int count = str.used;
+        for (int i = 0; i < count; ++i)
+            w.bits((str.data[i / 8] >> (7 - i % 8)) & 1, 1);
+        rawShort(w, static_cast<duint16>(count));
+        w.bits(1, 1);
+    }
+    *sizeInBits = w.used;
+
+    handleRef(w, 2);                // control object
+    handleRef(w, 3);                // reactor
+    handleRef(w, 4);                // extension dictionary
+    handleRef(w, 5);                // xref block
+    handleRef(w, 0x11);             // text style
+    if (!r14) {
+        for (int ref = 0x12; ref <= 0x15; ++ref)
+            handleRef(w, ref);      // arrow blocks
+    }
+    if (v > DRW::AC1018) {
+        for (int ref = 0x16; ref <= 0x18; ++ref)
+            handleRef(w, ref);      // line types
+    }
+    *handleBits = static_cast<duint32>(w.data.size() * 8) - *sizeInBits;
+    return w;
+}
+
+static void testDimstyle(DRW::Version v, const std::string& release) {
+    duint32 sizeInBits = 0;
+    duint32 handleBits = 0;
+    dimstyleObject(v, 0, &sizeInBits, &handleBits);
+    BitWriter w = dimstyleObject(v, sizeInBits, &sizeInBits, &handleBits);
+
+    DimstyleProbe d;
+    dwgBuffer buf(w.data.data(), w.data.size());
+    DRW_TextCodec codec;
+    codec.setVersion(v, false);
+    if (v > DRW::AC1018)        // as the readers do
+        codec.setCodePage("UTF-16", false);
+    buf.decoder = &codec;
+    bool ok = d.parseDwg(v, &buf, handleBits);
+    const bool r14 = v < DRW::AC1015;
+
+    std::vector<std::string> wrong;
+#define CHECK(field, value) if (!(d.field == value)) wrong.push_back(#field)
+    CHECK(name, "custom");
+    CHECK(flags, (64 | 16 | 1) - (v < DRW::AC1021 ? 0 : 64));
+    CHECK(dimscale, 40.5); CHECK(dimasz, 41.5); CHECK(dimexo, 42.5);
+    CHECK(dimdli, 43.5); CHECK(dimexe, 44.5); CHECK(dimrnd, 45.5);
+    CHECK(dimdle, 46.5); CHECK(dimtp, 47.5); CHECK(dimtm, 48.5);
+    CHECK(dimtxt, 140.5); CHECK(dimcen, 141.5); CHECK(dimtsz, 142.5);
+    CHECK(dimaltf, 143.5); CHECK(dimlfac, 144.5); CHECK(dimtvp, 145.5);
+    CHECK(dimtfac, 146.5); CHECK(dimgap, 147.5);
+    CHECK(dimpost, "post"); CHECK(dimapost, "apost");
+    CHECK(dimtol, 1); CHECK(dimlim, 0); CHECK(dimtih, 1); CHECK(dimtoh, 0);
+    CHECK(dimse1, 1); CHECK(dimse2, 1);
+    CHECK(dimclrd, 21); CHECK(dimclre, 22); CHECK(dimclrt, 23);
+    CHECK(dimsd1, 1); CHECK(dimsd2, 0); CHECK(dimupt, 1);
+    CHECK(dimtxstyH, 0x11u);
+    if (r14) {
+        CHECK(dimalt, 1); CHECK(dimtofl, 0); CHECK(dimsah, 1);
+        CHECK(dimtix, 0); CHECK(dimsoxd, 1);
+        CHECK(dimaltd, 3); CHECK(dimzin, 8); CHECK(dimtolj, 2);
+        CHECK(dimjust, 4); CHECK(dimfit, 5); CHECK(dimtzin, 6);
+        CHECK(dimaltz, 7); CHECK(dimaltttz, 9); CHECK(dimtad, 11);
+        CHECK(dimunit, 12); CHECK(dimaunit, 13); CHECK(dimdec, 14);
+        CHECK(dimtdec, 15); CHECK(dimaltu, 16); CHECK(dimalttd, 17);
+        CHECK(dimblk, "blk"); CHECK(dimblk1, "blk1"); CHECK(dimblk2, "blk2");
+    } else {
+        CHECK(dimtad, 11); CHECK(dimzin, 8); CHECK(dimazin, 3);
+        CHECK(dimaltrnd, 148.5); CHECK(dimalt, 1); CHECK(dimaltd, 24);
+        CHECK(dimtofl, 0); CHECK(dimsah, 1); CHECK(dimtix, 0);
+        CHECK(dimsoxd, 1);
+        CHECK(dimadec, 31); CHECK(dimdec, 32); CHECK(dimtdec, 33);
+        CHECK(dimaltu, 34); CHECK(dimalttd, 35); CHECK(dimaunit, 36);
+        CHECK(dimfrac, 37); CHECK(dimlunit, 38); CHECK(dimdsep, ',');
+        CHECK(dimtmove, 39); CHECK(dimjust, 4); CHECK(dimtolj, 2);
+        CHECK(dimtzin, 6); CHECK(dimaltz, 7); CHECK(dimaltttz, 9);
+        CHECK(dimfit, 5); CHECK(dimatfit, 5);
+        CHECK(dimlwd, 25); CHECK(dimlwe, 30);
+        CHECK(dimldrblkH, 0x12u); CHECK(dimblkH, 0x13u);
+        CHECK(dimblk1H, 0x14u); CHECK(dimblk2H, 0x15u);
+    }
+    if (v > DRW::AC1018) {
+        CHECK(dimfxl, 49.5); CHECK(dimfxlon, 1);
+    }
+#undef CHECK
+    for (const std::string& field : wrong)
+        std::cout << release << " dimstyle field " << field << std::endl;
+    expect((release + " dimstyle").c_str(), ok && wrong.empty());
+}
+
+// The handles of a DIMSTYLE are given to callers as names, as in DXF files.
+static void testDimstyleNames() {
+    std::ifstream stream;
+    ChainReader reader(&stream);
+    // the reader owns and deletes the table entries
+    DRW_Textstyle* style = new DRW_Textstyle();
+    style->name = "notes";
+    reader.stylemap[0x11] = style;
+    DRW_Block_Record* block = new DRW_Block_Record();
+    block->name = "_Dot";
+    reader.blockRecordmap[0x13] = block;
+
+    DimstyleProbe* dim = new DimstyleProbe();
+    dim->dimtxstyH = 0x11;
+    dim->dimblkH = 0x13;
+    dim->dimblk1 = "kept";      // R14 stores this one as a name
+    reader.dimstylemap[1] = dim;
+    reader.nameReferences();
+
+    expect("dimstyle text style and arrow block names",
+           dim->dimtxsty == "notes" && dim->dimblk == "_Dot"
+           && dim->dimblk1 == "kept" && dim->dimldrblk.empty());
+}
+
 int main() {
     std::cout << "libdxfrw DWG Decompressor Tests" << std::endl;
 
@@ -394,6 +663,14 @@ int main() {
     testManyAttributes();
     testMissingChainEntities();
     testLinkAfterPolyline();
+    // newest first: see the static version in DRW_TextCodec::setCodePage
+    testDimstyle(DRW::AC1027, "R2013");
+    testDimstyle(DRW::AC1024, "R2010");
+    testDimstyle(DRW::AC1021, "R2007");
+    testDimstyle(DRW::AC1018, "R2004");
+    testDimstyle(DRW::AC1015, "R2000");
+    testDimstyle(DRW::AC1014, "R14");
+    testDimstyleNames();
 
     std::cout << "Tests: " << totalTests - failedTests << "/" << totalTests
               << " passed" << std::endl;

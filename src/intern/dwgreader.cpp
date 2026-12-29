@@ -57,6 +57,23 @@ void dwgReader::parseAttribs(DRW_Entity* e){
     }
 }
 
+//handle 0 and unknown handles leave the name as it is: R14 stores arrow names
+void dwgReader::nameDimstyleReferences(){
+    for (std::map<duint32, DRW_Dimstyle*>::iterator it=dimstylemap.begin(); it!=dimstylemap.end(); ++it){
+        DRW_Dimstyle *sty = it->second;
+        std::string textStyle = findTableName(DRW::STYLE, sty->dimtxstyH);
+        if (!textStyle.empty())
+            sty->dimtxsty = textStyle;
+        const duint32 handles[] = {sty->dimldrblkH, sty->dimblkH, sty->dimblk1H, sty->dimblk2H};
+        UTF8STRING *names[] = {&sty->dimldrblk, &sty->dimblk, &sty->dimblk1, &sty->dimblk2};
+        for (int i = 0; i < 4; ++i) {
+            std::string block = findTableName(DRW::BLOCK_RECORD, handles[i]);
+            if (!block.empty())
+                *names[i] = block;
+        }
+    }
+}
+
 std::string dwgReader::findTableName(DRW::TTYPE table, dint32 handle){
     std::string name;
     switch (table){
@@ -613,6 +630,9 @@ bool dwgReader::readDwgTables(DRW_Header& hdr, dwgBuffer *dbuf) {
             }
         }
     }
+
+    //dimstyles refer to text styles and block records, which are all read now
+    nameDimstyleReferences();
 
     //RLZ: parse remaining object controls, TODO: implement all
     if (DRW_DBGGL == DRW_dbg::DEBUG){
