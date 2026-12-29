@@ -62,11 +62,10 @@ void DRW_TextCodec::setCodePage(std::string *c, bool dxfFormat){
     cp = correctCodePage(*c);
     delete conv;
     if (version == DRW::AC1009 || version == DRW::AC1015) {
+        if (cp == "UTF-8" || cp == "UTF-16") //DXF older than 2007 are write in win codepages
+            cp = "ANSI_932";
         if (cp == "ANSI_874")
             conv = new DRW_ConvTable(DRW_Table874, CPLENGHTCOMMON);
-        else if (cp == "ANSI_932")
-            conv = new DRW_Conv932Table(DRW_Table932, DRW_LeadTable932,
-                                         DRW_DoubleTable932, CPLENGHT932);
         else if (cp == "ANSI_936")
             conv = new DRW_ConvDBCSTable(DRW_Table936, DRW_LeadTable936,
                                          DRW_DoubleTable936, CPLENGHT936);
@@ -94,8 +93,9 @@ void DRW_TextCodec::setCodePage(std::string *c, bool dxfFormat){
             conv = new DRW_ConvTable(DRW_Table1257, CPLENGHTCOMMON);
         else if (cp == "ANSI_1258")
             conv = new DRW_ConvTable(DRW_Table1258, CPLENGHTCOMMON);
-        else //UTF-8 or UTF-16: DXF older than 2007 are write in win codepages
-            useDefaultCodePage();
+        else //ANSI_932
+            conv = new DRW_Conv932Table(DRW_Table932, DRW_LeadTable932,
+                                         DRW_DoubleTable932, CPLENGHT932);
     } else {
         if (dxfFormat)
             conv = new DRW_Converter(NULL, 0);//utf16 to utf8

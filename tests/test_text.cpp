@@ -532,6 +532,23 @@ bool testOldDxfCodePage() {
     return success;
 }
 
+// A pre-2007 file that names a Unicode codepage is still written in a Windows one.
+bool testUnicodeCodePageOfOldFile() {
+    std::cout << "\n=== Test: Unicode Codepage Of Old File ===" << std::endl;
+
+    bool success = true;
+    for (const char* cp : {"UTF-8", "UTF-16"}) {
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1015, false);
+        codec.setCodePage(cp, false);
+        success = check(cp, codec.getCodePage(), "ANSI_932") && success;
+        success = check("write", codec.fromUtf8("\xE5\xB0\xBA \xC3\xA9"), "\x8E\xDA \\U+00E9") && success;
+        success = check("read", codec.toUtf8("\x8E\xDA"), "\xE5\xB0\xBA") && success;
+    }
+    if (success) std::cout << "✓ Unicode codepage of old file test passed" << std::endl;
+    return success;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Text Entity Tests" << std::endl;
     std::cout << "==========================" << std::endl;
@@ -583,6 +600,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testOldDxfCodePage()) failedTests++;
+
+    totalTests++;
+    if (!testUnicodeCodePageOfOldFile()) failedTests++;
 
     std::cout << "\n==========================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;
