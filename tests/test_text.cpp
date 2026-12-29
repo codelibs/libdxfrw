@@ -12,6 +12,7 @@
 
 #include "libdxfrw.h"
 #include "test_interface.h"
+#include "intern/drw_textcodec.h"
 #include <iostream>
 #include <cstdio>
 #include <string>
@@ -255,6 +256,65 @@ bool testTextWithDifferentHeights() {
     return true;
 }
 
+static bool check(const char* what, const std::string& actual, const std::string& expected) {
+    if (actual == expected)
+        return true;
+    std::cout << "✗ " << what << ": got " << actual.size() << " bytes, expected "
+              << expected.size() << std::endl;
+    return false;
+}
+
+// Handling a pre-2007 file must not change how a 2007+ file is encoded.
+bool testCodecsAreIndependent() {
+    std::cout << "\n=== Test: Codecs Are Independent ===" << std::endl;
+
+    DRW_TextCodec old;
+    old.setVersion(DRW::AC1015, false);
+    DRW_TextCodec modern;
+    modern.setVersion(DRW::AC1021, true);
+
+    const std::string utf8 = "\xE5\xB0\xBA";  // U+5C3A
+    bool success = check("write", modern.fromUtf8(utf8), utf8);
+    success = check("read", modern.toUtf8(utf8), utf8) && success;
+    if (success) std::cout << "✓ Codec independence test passed" << std::endl;
+    return success;
+}
+
+// Pre-2007 text of any length is converted completely.
+bool testLongShiftJisText() {
+    std::cout << "\n=== Test: Long Shift-JIS Text ===" << std::endl;
+
+    DRW_TextCodec codec;
+    codec.setVersion(DRW::AC1015, false);
+    std::string utf8, sjis;
+    for (int i = 0; i < 1000; ++i) {
+        utf8 += "\xE5\xB0\xBA";
+        sjis += "\x8E\xDA";
+    }
+
+    bool success = check("write", codec.fromUtf8(utf8), sjis);
+    success = check("read", codec.toUtf8(sjis), utf8) && success;
+    if (success) std::cout << "✓ Long Shift-JIS text test passed" << std::endl;
+    return success;
+}
+
+// A byte that cannot be converted is replaced, without losing the rest of the
+// string or picking up characters of the previous one.
+bool testUnconvertibleShiftJisText() {
+    std::cout << "\n=== Test: Unconvertible Shift-JIS Text ===" << std::endl;
+
+    DRW_TextCodec codec;
+    codec.setVersion(DRW::AC1015, false);
+
+    codec.toUtf8("abcdefgh");
+    bool success = check("invalid byte", codec.toUtf8("x\xFFy"), "x?y");
+    success = check("cut off character", codec.toUtf8("ab\x8E"), "ab?") && success;
+    codec.fromUtf8("abcdefgh");
+    success = check("unmappable character", codec.fromUtf8("a\xF0\x9F\x98\x80z"), "a?z") && success;
+    if (success) std::cout << "✓ Unconvertible Shift-JIS text test passed" << std::endl;
+    return success;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Text Entity Tests" << std::endl;
     std::cout << "==========================" << std::endl;
@@ -273,6 +333,15 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testTextWithDifferentHeights()) failedTests++;
+
+    totalTests++;
+    if (!testLongShiftJisText()) failedTests++;
+
+    totalTests++;
+    if (!testUnconvertibleShiftJisText()) failedTests++;
+
+    totalTests++;
+    if (!testCodecsAreIndependent()) failedTests++;
 
     std::cout << "\n==========================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;
