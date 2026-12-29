@@ -618,7 +618,7 @@ std::string dwgBuffer::getCP8Text(){
     if (decoder == NULL)
         return strData;
 
-    return decoder->toUtf8(strData);
+    return decoder->toUtf8(strData.c_str()); //drop the terminating NUL
 }
 
 //TU unicode 16 bit (UCS) text converted to utf8
