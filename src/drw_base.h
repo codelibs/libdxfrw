@@ -231,6 +231,19 @@ public:
             content.s = &sdata;
     }
 
+    DRW_Variant& operator=(const DRW_Variant& d) {
+        sdata = d.sdata;
+        vdata = d.vdata;
+        content = d.content;
+        vType = d.vType;
+        vCode = d.vCode;
+        if (vType == COORD)
+            content.v = &vdata;
+        if (vType == STRING)
+            content.s = &sdata;
+        return *this;
+    }
+
     ~DRW_Variant() {
     }
 

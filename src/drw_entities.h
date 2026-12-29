@@ -158,6 +158,53 @@ public:
         }
     }
 
+    DRW_Entity& operator=(const DRW_Entity& e) {
+        if (this == &e)
+            return *this;
+        eType = e.eType;
+        handle = e.handle;
+        parentHandle = e.parentHandle;
+        appData = e.appData;
+        space = e.space;
+        layer = e.layer;
+        lineType = e.lineType;
+        material = e.material;
+        color = e.color;
+        lWeight = e.lWeight;
+        ltypeScale = e.ltypeScale;
+        visible = e.visible;
+        numProxyGraph = e.numProxyGraph;
+        proxyGraphics = e.proxyGraphics;
+        color24 = e.color24;
+        colorName = e.colorName;
+        transparency = e.transparency;
+        plotStyle = e.plotStyle;
+        shadow = e.shadow;
+        haveExtrusion = e.haveExtrusion;
+        haveNextLinks = e.haveNextLinks;
+        plotFlags = e.plotFlags;
+        ltFlags = e.ltFlags;
+        materialFlag = e.materialFlag;
+        shadowFlag = e.shadowFlag;
+        lTypeH = e.lTypeH;
+        layerH = e.layerH;
+        nextEntLink = e.nextEntLink;
+        prevEntLink = e.prevEntLink;
+        ownerHandle = e.ownerHandle;
+        xDictFlag = e.xDictFlag;
+        numReactors = e.numReactors;
+        objSize = e.objSize;
+        oType = e.oType;
+        extAxisX = e.extAxisX;
+        extAxisY = e.extAxisY;
+        curr = NULL;
+        reset();
+        for (std::vector<DRW_Variant*>::const_iterator it=e.extData.begin(); it!=e.extData.end(); ++it){
+            extData.push_back(new DRW_Variant(*(*it)));
+        }
+        return *this;
+    }
+
     virtual ~DRW_Entity() {
         for (std::vector<DRW_Variant*>::iterator it=extData.begin(); it!=extData.end(); ++it)
             delete *it;

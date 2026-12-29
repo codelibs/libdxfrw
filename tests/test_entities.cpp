@@ -525,12 +525,58 @@ bool testChildObjectsAreReleased() {
     return true;
 }
 
+// Assignment has to copy the extended data, as the copy constructor does
+template <class T>
+static bool assignsOwnExtData() {
+    T source, target;
+    source.extData.push_back(new DRW_Variant(1000, UTF8STRING("source")));
+    target.extData.push_back(new DRW_Variant(1070, 1));
+    target = source;
+    T& self = target;
+    target = self;
+    return target.extData.size() == 1 && target.extData[0] != source.extData[0]
+        && *target.extData[0]->content.s == "source";
+}
+
+bool testAssignment() {
+    std::cout << "\n=== Test: Copy Assignment ===" << std::endl;
+
+    long before = liveAllocations;
+    bool ok = assignsOwnExtData<DRW_Point>() && assignsOwnExtData<DRW_Layer>();
+
+    {
+        DRW_Point source, target;
+        source.layer = "A";
+        source.colorName = "red";
+        source.color = 1;
+        std::list<DRW_Variant> group(1, DRW_Variant(1000, UTF8STRING("app")));
+        source.appData.push_back(group);
+        target.appData.push_back(group);
+        target = source;
+        // appData elements are assigned in place and must point to themselves
+        const DRW_Variant& copied = target.appData.front().front();
+        ok = ok && target.layer == "A" && target.colorName == "red"
+            && target.color == 1
+            && copied.content.s != source.appData.front().front().content.s;
+    }
+
+    if (!ok || liveAllocations != before) {
+        std::cout << "✗ Assigned objects share or leak data" << std::endl;
+        return false;
+    }
+    std::cout << "✓ Assigned objects own their data" << std::endl;
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Entity Tests" << std::endl;
     std::cout << "=====================" << std::endl;
 
     int failedTests = 0;
     int totalTests = 0;
+
+    totalTests++;
+    if (!testAssignment()) failedTests++;
 
     totalTests++;
     if (!testArcEntity()) failedTests++;
