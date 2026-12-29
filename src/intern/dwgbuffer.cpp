@@ -832,7 +832,7 @@ duint32 dwgBuffer::getEnColor(DRW::Version v) {
 
 /**Reads raw short 16 bits big-endian order, returns a unsigned short crc & size **/
 duint16 dwgBuffer::getBERawShort16(){
-    char buffer[2];
+    duint8 buffer[2]; //unsigned: a negative value must not be shifted
     buffer[0] = getRawChar8();
     buffer[1] = getRawChar8();
     duint16 size = (buffer[0] << 8) | (buffer[1] & 0xFF);
