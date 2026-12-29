@@ -782,7 +782,8 @@ bool dwgReader::readDwgBlocks(DRW_Interface& intfa, dwgBuffer *dbuf){
                 while (nextH != 0){
                     mit = ObjectMap.find(nextH);
                     if (mit==ObjectMap.end()) {
-                        nextH = bkr->lastEH;//end while if entity not foud
+                        //try the last entity, end if that is the missing one
+                        nextH = (nextH == bkr->lastEH) ? 0 : bkr->lastEH;
                         DRW_DBG("\nWARNING: Entity of block not found\n");
                         ret = false;
                         continue;
@@ -860,7 +861,8 @@ bool dwgReader::readPlineVertex(DRW_Polyline& pline, dwgBuffer *dbuf){
         while (nextH != 0){
             mit = ObjectMap.find(nextH);
             if (mit==ObjectMap.end()) {
-                nextH = pline.lastEH;//end while if entity not foud
+                //try the last entity, end if that is the missing one
+                nextH = (nextH == pline.lastEH) ? 0 : pline.lastEH;
                 DRW_DBG("\nWARNING: pline vertex not found\n");
                 ret = false;
                 continue;
