@@ -215,6 +215,9 @@ std::string DRW_ConvTable::toUtf8(std::string *s) {
 }
 
 std::string DRW_Converter::encodeText(std::string stmp){
+    //anything but four hex digits after U+ is not an escape
+    if (stmp.find_first_not_of("0123456789ABCDEFabcdef", 3) != std::string::npos)
+        return stmp;
     int code;
 #if defined(__APPLE__)
     int Succeeded = sscanf (&( stmp.substr(3,4)[0]), "%x", &code );

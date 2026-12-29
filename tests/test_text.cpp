@@ -582,6 +582,9 @@ bool testReadTextIsUtf8() {
     const std::string utf16("\x42\xD8\xB7\xDF\x61\x00\x42\xD8", 8);
     success = check("surrogates", dwg.toUtf8(utf16), "\xF0\xA0\xAE\xB7" "a\xEF\xBF\xBD") && success;
     success = check("surrogate escape", undeclared.toUtf8("\\U+D842"), "\xEF\xBF\xBD") && success;
+    // anything but four hex digits is not an escape and stays as it is
+    for (const char* text : {"a\\U+-001b", "a\\U+ZZZZb", "a\\U+12 4b"})
+        success = check("not an escape", undeclared.toUtf8(text), text) && success;
     if (success) std::cout << "✓ Read text is UTF-8 test passed" << std::endl;
     return success;
 }
