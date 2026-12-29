@@ -18,6 +18,8 @@ public:
     void setCodePage(std::string *c, bool dxfFormat);
     void setCodePage(std::string c, bool dxfFormat){setCodePage(&c, dxfFormat);}
     std::string getCodePage(){return cp;}
+    //! codepage name for the number in a DWG file header, empty if not handled
+    static std::string dwgCodePageName(int number);
 
 private:
     std::string correctCodePage(const std::string& s);

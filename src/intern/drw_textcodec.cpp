@@ -91,15 +91,35 @@ void DRW_TextCodec::setCodePage(std::string *c, bool dxfFormat){
             conv = new DRW_ConvTable(DRW_Table1258, CPLENGHTCOMMON);
         else if (cp == "UTF-8") { //DXF older than 2007 are write in win codepages
             cp = "ANSI_1252";
-            conv = new DRW_ExtConverter("SJIS");
+            conv = new DRW_ExtConverter("CP932");
         } else {
-            conv = new DRW_ExtConverter("SJIS");
+            conv = new DRW_ExtConverter("CP932");
         }
     } else {
         if (dxfFormat)
             conv = new DRW_Converter(NULL, 0);//utf16 to utf8
         else
             conv = new DRW_ConvUTF16();//utf16 to utf8
+    }
+}
+
+std::string DRW_TextCodec::dwgCodePageName(int number) {
+    switch (number) {
+    case 22: case 38: return "ANSI_932";
+    case 24: case 41: return "ANSI_950";
+    case 25: case 40: return "ANSI_949";
+    case 31: case 39: return "ANSI_936";
+    case 28: return "ANSI_1250";
+    case 29: return "ANSI_1251";
+    case 30: return "ANSI_1252";
+    case 32: return "ANSI_1253";
+    case 33: return "ANSI_1254";
+    case 34: return "ANSI_1255";
+    case 35: return "ANSI_1256";
+    case 36: return "ANSI_1257";
+    case 37: return "ANSI_874";
+    case 44: return "ANSI_1258";
+    default: return "";
     }
 }
 
@@ -334,8 +354,9 @@ std::string DRW_ConvDBCSTable::toUtf8(std::string *s) {
         } else {//2 bytes
             ++it;
             int code = (c << 8) | (unsigned char )(*it);
-            int sta = leadTable[c-0x81];
-            int end = leadTable[c-0x80];
+            //the lead table ends at 0xFE
+            int sta = c < 0xFF ? leadTable[c-0x81] : 0;
+            int end = c < 0xFF ? leadTable[c-0x80] : 0;
             for (int k=sta; k<end; k++){
                 if(doubleTable[k][0] == code) {
                     res += encodeNum(doubleTable[k][1]); //translate from table
