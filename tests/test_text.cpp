@@ -388,6 +388,34 @@ bool testShiftJisAsciiAndExtensions() {
     return success;
 }
 
+// Characters that other Shift-JIS variants use are written as their CP932 form.
+bool testShiftJisVariantCharacters() {
+    std::cout << "\n=== Test: Shift-JIS Variant Characters ===" << std::endl;
+
+    DRW_TextCodec codec;
+    codec.setVersion(DRW::AC1015, false);
+
+    const struct { const char* utf8; const char* cp932; } cases[] = {
+        {"\xC2\xA2", "\x81\x91"},      // cent
+        {"\xC2\xA3", "\x81\x92"},      // pound
+        {"\xC2\xA5", "\x81\x8F"},      // yen, not the backslash
+        {"\xC2\xAC", "\x81\xCA"},      // not
+        {"\xE2\x80\x94", "\x81\x5C"},  // em dash
+        {"\xE2\x80\x96", "\x81\x61"},  // double vertical line
+        {"\xE2\x80\xBE", "\x81\x50"},  // overline
+        {"\xE2\x88\x92", "\x81\x7C"},  // minus
+        {"\xE3\x80\x9C", "\x81\x60"},  // wave dash
+    };
+    bool success = true;
+    for (const auto& c : cases) {
+        const std::string in = std::string("a") + c.utf8 + c.utf8 + "z";
+        const std::string out = std::string("a") + c.cp932 + c.cp932 + "z";
+        success = check(c.utf8, codec.fromUtf8(in), out) && success;
+    }
+    if (success) std::cout << "✓ Shift-JIS variant character test passed" << std::endl;
+    return success;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Text Entity Tests" << std::endl;
     std::cout << "==========================" << std::endl;
@@ -427,6 +455,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testShiftJisAsciiAndExtensions()) failedTests++;
+
+    totalTests++;
+    if (!testShiftJisVariantCharacters()) failedTests++;
 
     std::cout << "\n==========================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;

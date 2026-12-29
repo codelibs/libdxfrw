@@ -486,6 +486,29 @@ std::string DRW_ConvUTF16::toUtf8(std::string *s){//RLZ: pending to write
     return res;
 }
 
+//characters that other Shift-JIS variants use, and their CP932 counterparts
+static std::string toCp932Characters(std::string text) {
+    static const char* const pairs[][2] = {
+        {"\xC2\xA2", "\xEF\xBF\xA0"},         //cent
+        {"\xC2\xA3", "\xEF\xBF\xA1"},         //pound
+        {"\xC2\xA5", "\xEF\xBF\xA5"},         //yen
+        {"\xC2\xAC", "\xEF\xBF\xA2"},         //not
+        {"\xE2\x80\x94", "\xE2\x80\x95"},     //em dash
+        {"\xE2\x80\x96", "\xE2\x88\xA5"},     //double vertical line
+        {"\xE2\x80\xBE", "\xEF\xBF\xA3"},     //overline
+        {"\xE2\x88\x92", "\xEF\xBC\x8D"},     //minus
+        {"\xE3\x80\x9C", "\xEF\xBD\x9E"}      //wave dash
+    };
+    for (const auto& pair : pairs) {
+        const size_t length = std::strlen(pair[0]);
+        for (size_t pos = text.find(pair[0]); pos != std::string::npos;
+                pos = text.find(pair[0], pos)) {
+            text.replace(pos, length, pair[1]);
+        }
+    }
+    return text;
+}
+
 std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
                                              const char *out_encode,
                                              const std::string *s) {
@@ -495,6 +518,8 @@ std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
 
     const bool fromUtf8 = std::strcmp(in_encode, "UTF8") == 0;
     std::string in = s->c_str(); //the text ends at the first NUL
+    if (fromUtf8)
+        in = toCp932Characters(in);
     std::string result;
     char *in_ptr = &in[0];
     size_t il = in.size();
@@ -503,8 +528,9 @@ std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
         char *out_ptr = out_buf;
         size_t ol = sizeof(out_buf);
         size_t rc = iconv(ic, (char**)&in_ptr, &il, &out_ptr, &ol);
+        const int error = errno;
         result.append(out_buf, sizeof(out_buf) - ol);
-        if (rc != static_cast<size_t>(-1) || errno == E2BIG)
+        if (rc != static_cast<size_t>(-1) || error == E2BIG)
             continue;
         //replace what cannot be converted and go on with the next character
         result += '?';
