@@ -339,6 +339,14 @@ static void testMissingChainEntities() {
     expect("missing vertices end the chain", !reader.readVertices(pline));
 }
 
+// A first byte of 0x80 or more must not be shifted as a negative value.
+static void testBigEndianShort() {
+    duint8 data[] = { 0x80, 0x01, 0xFF, 0xFE };
+    dwgBuffer buf(data, sizeof(data));
+    expect("big-endian short 0x8001", buf.getBERawShort16() == 0x8001);
+    expect("big-endian short 0xFFFE", buf.getBERawShort16() == 0xFFFE);
+}
+
 // Reading the vertices of a polyline must not change which entity follows the
 // polyline in its block.
 static void testLinkAfterPolyline() {
@@ -671,6 +679,7 @@ int main() {
     testDimstyle(DRW::AC1015, "R2000");
     testDimstyle(DRW::AC1014, "R14");
     testDimstyleNames();
+    testBigEndianShort();
 
     std::cout << "Tests: " << totalTests - failedTests << "/" << totalTests
               << " passed" << std::endl;
