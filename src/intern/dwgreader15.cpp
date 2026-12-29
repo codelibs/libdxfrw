@@ -124,6 +124,8 @@ bool dwgReader15::readDwgHeader(DRW_Header& hdr){
         return false;
     if (!fileBuf->setPosition(si.address))
         return false;
+    if (si.size > fileBuf->size())
+        return false;
     duint8 *tmpByteStr = new duint8[si.size];
     fileBuf->getBytes(tmpByteStr, si.size);
     dwgBuffer buff(tmpByteStr, si.size, &decoder);
@@ -151,6 +153,8 @@ bool dwgReader15::readDwgClasses(){
         DRW_DBG("\nWARNING dwgReader15::readDwgClasses size are "); DRW_DBG(size);
         DRW_DBG(" and secSize - 38 are "); DRW_DBG(si.size - 38); DRW_DBG("\n");
     }
+    if (size > fileBuf->size())
+        return false;
     duint8 *tmpByteStr = new duint8[size];
     fileBuf->getBytes(tmpByteStr, size);
     dwgBuffer buff(tmpByteStr, size, &decoder);

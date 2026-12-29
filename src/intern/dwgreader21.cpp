@@ -10,6 +10,7 @@
 **  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
 ******************************************************************************/
 
+#include <climits>
 #include <cstdlib>
 #include <iostream>
 #include <fstream>
@@ -163,6 +164,10 @@ bool dwgReader21::readFileHeader() {
     dint32 fileHdrCompLength2 = fileHdrBuf.getRawLong32();
     DRW_DBG("\nlength2 4bytes= "); DRW_DBG(fileHdrCompLength2);
 
+    //the header data can't be longer than the decoded block it is read from
+    if (fileHdrCompLength < -0x2CD || fileHdrCompLength > 0x2CD)
+        return false;
+
     int fileHdrDataLength = 0x110;
     duint8 *fileHdrData;
     if (fileHdrCompLength < 0) {
@@ -233,6 +238,10 @@ bool dwgReader21::readFileHeader() {
     DRW_DBG("\nHeader CRC64 = "); DRW_DBGH(fileHdrDataBuf.getRawLong64()); DRW_DBG("\n");
 
     delete[] fileHdrData;
+
+    //dwgBuffer sizes are int
+    if (PagesMapSizeUncompressed > INT_MAX || SectionsMapSizeUncompressed > INT_MAX)
+        return false;
 
     DRW_DBG("\ndwgReader21::parse page map:\n");
     duint8 *PagesMapData = new duint8[PagesMapSizeUncompressed];
@@ -344,7 +353,7 @@ bool dwgReader21::readFileHeader() {
 bool dwgReader21::readDwgHeader(DRW_Header& hdr){
     DRW_DBG("\ndwgReader21::readDwgHeader\n");
     dwgSectionInfo si = sections[secEnum::HEADER];
-    if (si.Id<0)//not found, ends
+    if (si.Id<0 || si.size > INT_MAX)//not found or too large for dwgBuffer
         return false;
     DRW_DBG("\nprepare section of size "); DRW_DBG(si.size);DRW_DBG("\n");
     duint8 *tmpHeaderData = new duint8[si.size];
@@ -366,7 +375,7 @@ bool dwgReader21::readDwgHeader(DRW_Header& hdr){
 bool dwgReader21::readDwgClasses(){
     DRW_DBG("\ndwgReader21::readDwgClasses");
     dwgSectionInfo si = sections[secEnum::CLASSES];
-    if (si.Id<0)//not found, ends
+    if (si.Id<0 || si.size > INT_MAX)//not found or too large for dwgBuffer
         return false;
 
     DRW_DBG("\nprepare section of size "); DRW_DBG(si.size);DRW_DBG("\n");
@@ -454,7 +463,7 @@ bool dwgReader21::readDwgClasses(){
 bool dwgReader21::readDwgHandles(){
     DRW_DBG("\ndwgReader21::readDwgHandles");
     dwgSectionInfo si = sections[secEnum::HANDLES];
-    if (si.Id<0)//not found, ends
+    if (si.Id<0 || si.size > INT_MAX)//not found or too large for dwgBuffer
         return false;
 
     DRW_DBG("\nprepare section of size "); DRW_DBG(si.size);DRW_DBG("\n");
@@ -480,7 +489,7 @@ bool dwgReader21::readDwgHandles(){
 bool dwgReader21::readDwgTables(DRW_Header& hdr) {
     DRW_DBG("\ndwgReader21::readDwgTables\n");
     dwgSectionInfo si = sections[secEnum::OBJECTS];
-    if (si.Id<0)//not found, ends
+    if (si.Id<0 || si.size > INT_MAX)//not found or too large for dwgBuffer
         return false;
 
     DRW_DBG("\nprepare section of size "); DRW_DBG(si.size);DRW_DBG("\n");
