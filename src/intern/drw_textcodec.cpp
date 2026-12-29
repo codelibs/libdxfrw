@@ -247,6 +247,8 @@ std::string DRW_Converter::decodeText(int c){
 
 std::string DRW_Converter::encodeNum(int c){
     unsigned char ret[5];
+    if (c >= 0xD800 && c < 0xE000) //a surrogate is not a character
+        c = 0xFFFD;
     if (c < 128) { // 0-7F US-ASCII 7 bits
         ret[0] = c;
         ret[1] = 0;
@@ -495,12 +497,19 @@ std::string DRW_ConvUTF16::fromUtf8(std::string *s){
 
 std::string DRW_ConvUTF16::toUtf8(std::string *s){//RLZ: pending to write
     std::string res;
-    std::string::iterator it;
-    for ( it=s->begin() ; it < s->end(); ++it ) {
-        unsigned char c1 = *it;
-        unsigned char c2 = *(++it);
-        duint16 ch = (c2 <<8) | c1;
-        res +=encodeNum(ch);
+    const size_t units = s->size() / 2;
+    const auto unit = [s](size_t i) {
+        return static_cast<unsigned char>((*s)[2*i])
+               | (static_cast<unsigned char>((*s)[2*i + 1]) << 8);
+    };
+    for (size_t i = 0; i < units; ++i) {
+        int code = unit(i);
+        if (code >= 0xD800 && code < 0xDC00 && i + 1 < units
+                && unit(i + 1) >= 0xDC00 && unit(i + 1) < 0xE000) {
+            code = 0x10000 + ((code - 0xD800) << 10) + (unit(i + 1) - 0xDC00);
+            ++i;
+        }
+        res += encodeNum(code);
     } //end for
 
     return res;
@@ -543,7 +552,8 @@ std::string DRW_ExtConverter::fromUtf8(std::string *s){
 }
 
 std::string DRW_ExtConverter::toUtf8(std::string *s){
-    return convertByiconv(this->encoding, "UTF8", s);
+    std::string result = convertByiconv(this->encoding, "UTF8", s);
+    return DRW_Converter::toUtf8(&result); //decode \U+XXXX
 }
 
 std::string DRW_TextCodec::correctCodePage(const std::string& s) {
