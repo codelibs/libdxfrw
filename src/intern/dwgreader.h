@@ -149,6 +149,7 @@ protected:
     bool readDwgObject(dwgBuffer *dbuf, objHandle& obj, DRW_Interface& intfa);
     void parseAttribs(DRW_Entity* e);
     std::string findTableName(DRW::TTYPE table, dint32 handle);
+    void nameDimstyleReferences();
 
     void setCodePage(std::string *c){decoder.setCodePage(c, false);}
     std::string getCodePage(){ return decoder.getCodePage();}

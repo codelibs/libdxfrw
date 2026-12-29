@@ -171,12 +171,16 @@ public:
         dimfit = dimatfit = 3;
         dimdsep = '.';
         dimlwd = dimlwe = -2;
+        dimtxstyH = dimldrblkH = dimblkH = dimblk1H = dimblk2H = 0;
         DRW_TableEntry::reset();
     }
 
 protected:
     void parseCode(int code, dxfReader *reader);
     bool parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs=0);
+
+    // handles read from DWG files, replaced by names once the tables are read
+    duint32 dimtxstyH, dimldrblkH, dimblkH, dimblk1H, dimblk2H;
 
 public:
     //V12

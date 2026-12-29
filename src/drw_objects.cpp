@@ -396,8 +396,160 @@ bool DRW_Dimstyle::parseDwg(DRW::Version version, dwgBuffer *buf, duint32 bs){
         return ret;
     name = sBuf->getVariableText(version, false);
     DRW_DBG("dimension style name: "); DRW_DBG(name.c_str()); DRW_DBG("\n");
+    if (version < DRW::AC1021) {//2004-
+        flags |= buf->getBit() << 6; //referenced by an entity
+        /*dint16 xrefindex =*/ buf->getBitShort();
+        flags |= buf->getBit() << 4; //xref dependent
+    } else {//2007+, xref index and dependency share one value
+        if (buf->getBitShort() & 0x100)
+            flags |= 16;
+    }
 
-//    handleObj = shpControlH.ref;
+    if (version < DRW::AC1015) {//14-
+        dimtol = buf->getBit();
+        dimlim = buf->getBit();
+        dimtih = buf->getBit();
+        dimtoh = buf->getBit();
+        dimse1 = buf->getBit();
+        dimse2 = buf->getBit();
+        dimalt = buf->getBit();
+        dimtofl = buf->getBit();
+        dimsah = buf->getBit();
+        dimtix = buf->getBit();
+        dimsoxd = buf->getBit();
+        dimaltd = buf->getRawChar8();
+        dimzin = buf->getRawChar8();
+        dimsd1 = buf->getBit();
+        dimsd2 = buf->getBit();
+        dimtolj = buf->getRawChar8();
+        dimjust = buf->getRawChar8();
+        dimfit = buf->getRawChar8();
+        dimupt = buf->getBit();
+        dimtzin = buf->getRawChar8();
+        dimaltz = buf->getRawChar8();
+        dimaltttz = buf->getRawChar8();
+        dimtad = buf->getRawChar8();
+        dimunit = buf->getBitShort();
+        dimaunit = buf->getBitShort();
+        dimdec = buf->getBitShort();
+        dimtdec = buf->getBitShort();
+        dimaltu = buf->getBitShort();
+        dimalttd = buf->getBitShort();
+    } else {
+        dimpost = sBuf->getVariableText(version, false);
+        dimapost = sBuf->getVariableText(version, false);
+    }
+
+    dimscale = buf->getBitDouble();
+    dimasz = buf->getBitDouble();
+    dimexo = buf->getBitDouble();
+    dimdli = buf->getBitDouble();
+    dimexe = buf->getBitDouble();
+    dimrnd = buf->getBitDouble();
+    dimdle = buf->getBitDouble();
+    dimtp = buf->getBitDouble();
+    dimtm = buf->getBitDouble();
+
+    if (version > DRW::AC1018) {//2007+
+        dimfxl = buf->getBitDouble();
+        buf->getBitDouble(); //jog angle, not kept
+        buf->getBitShort(); //text background, not kept
+        buf->getCmColor(version); //text background color, not kept
+    }
+    if (version > DRW::AC1014) {//2000+
+        dimtol = buf->getBit();
+        dimlim = buf->getBit();
+        dimtih = buf->getBit();
+        dimtoh = buf->getBit();
+        dimse1 = buf->getBit();
+        dimse2 = buf->getBit();
+        dimtad = buf->getBitShort();
+        dimzin = buf->getBitShort();
+        dimazin = buf->getBitShort();
+        if (version > DRW::AC1018) //2007+
+            buf->getBitShort(); //arc length symbol, not kept
+    }
+
+    dimtxt = buf->getBitDouble();
+    dimcen = buf->getBitDouble();
+    dimtsz = buf->getBitDouble();
+    dimaltf = buf->getBitDouble();
+    dimlfac = buf->getBitDouble();
+    dimtvp = buf->getBitDouble();
+    dimtfac = buf->getBitDouble();
+    dimgap = buf->getBitDouble();
+
+    if (version < DRW::AC1015) {//14-
+        dimpost = sBuf->getVariableText(version, false);
+        dimapost = sBuf->getVariableText(version, false);
+        dimblk = sBuf->getVariableText(version, false);
+        dimblk1 = sBuf->getVariableText(version, false);
+        dimblk2 = sBuf->getVariableText(version, false);
+    } else {
+        dimaltrnd = buf->getBitDouble();
+        dimalt = buf->getBit();
+        dimaltd = buf->getBitShort();
+        dimtofl = buf->getBit();
+        dimsah = buf->getBit();
+        dimtix = buf->getBit();
+        dimsoxd = buf->getBit();
+    }
+    dimclrd = buf->getCmColor(version);
+    dimclre = buf->getCmColor(version);
+    dimclrt = buf->getCmColor(version);
+
+    if (version > DRW::AC1014) {//2000+
+        dimadec = buf->getBitShort();
+        dimdec = buf->getBitShort();
+        dimtdec = buf->getBitShort();
+        dimaltu = buf->getBitShort();
+        dimalttd = buf->getBitShort();
+        dimaunit = buf->getBitShort();
+        dimfrac = buf->getBitShort();
+        dimlunit = buf->getBitShort();
+        dimdsep = buf->getBitShort();
+        dimtmove = buf->getBitShort();
+        dimjust = buf->getBitShort();
+        dimsd1 = buf->getBit();
+        dimsd2 = buf->getBit();
+        dimtolj = buf->getBitShort();
+        dimtzin = buf->getBitShort();
+        dimaltz = buf->getBitShort();
+        dimaltttz = buf->getBitShort();
+        dimupt = buf->getBit();
+        dimfit = dimatfit = buf->getBitShort();
+        if (version > DRW::AC1018) //2007+
+            dimfxlon = buf->getBit();
+        if (version > DRW::AC1021) {//2010+
+            buf->getBit(); //text direction, not kept
+            buf->getBitDouble(); //alternate subunit factor, not kept
+            sBuf->getVariableText(version, false); //and its suffix
+            buf->getBitDouble(); //subunit factor, not kept
+            sBuf->getVariableText(version, false); //and its suffix
+        }
+        dimlwd = buf->getSBitShort(); //negative: by layer, block or default
+        dimlwe = buf->getSBitShort();
+    }
+    flags |= buf->getBit();
+
+    if (version > DRW::AC1018) {//2007+ skip string area
+        buf->setPosition(objSize >> 3);
+        buf->setBitPos(objSize & 7);
+    }
+    dwgHandle controlH = buf->getOffsetHandle(handle);
+    parentHandle = controlH.ref;
+    for (int i = 0; i < numReactors; ++i)
+        buf->getHandle();
+    if (xDictFlag != 1)
+        buf->getHandle(); //extension dictionary
+    buf->getHandle(); //external reference block
+    dimtxstyH = buf->getOffsetHandle(handle).ref;
+    if (version > DRW::AC1014) {//2000+
+        dimldrblkH = buf->getOffsetHandle(handle).ref;
+        dimblkH = buf->getOffsetHandle(handle).ref;
+        dimblk1H = buf->getOffsetHandle(handle).ref;
+        dimblk2H = buf->getOffsetHandle(handle).ref;
+    }
     DRW_DBG("\n Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
     //    RS crc;   //RS */
     return buf->isGood();
