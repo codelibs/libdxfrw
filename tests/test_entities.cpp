@@ -568,6 +568,27 @@ bool testAssignment() {
     return true;
 }
 
+// Copy construction has to keep everything that assignment keeps
+bool testCopyConstruction() {
+    std::cout << "\n=== Test: Copy Construction ===" << std::endl;
+
+    DRW_Point source;
+    source.colorName = "red";
+    source.proxyGraphics = "proxy";
+    source.appData.push_back(
+        std::list<DRW_Variant>(1, DRW_Variant(1000, UTF8STRING("app"))));
+    DRW_Point copy(source);
+
+    if (copy.colorName != "red" || copy.proxyGraphics != "proxy"
+        || copy.appData.size() != 1
+        || *copy.appData.front().front().content.s != "app") {
+        std::cout << "✗ The copy lost data" << std::endl;
+        return false;
+    }
+    std::cout << "✓ The copy keeps the data" << std::endl;
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Entity Tests" << std::endl;
     std::cout << "=====================" << std::endl;
@@ -577,6 +598,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testAssignment()) failedTests++;
+
+    totalTests++;
+    if (!testCopyConstruction()) failedTests++;
 
     totalTests++;
     if (!testArcEntity()) failedTests++;
