@@ -55,9 +55,6 @@ void DRW_TextCodec::setVersion(std::string *v, bool dxfFormat){
 }
 
 void DRW_TextCodec::setCodePage(std::string *c, bool dxfFormat){
-    static int min_ver = 10;
-    min_ver = std::min(min_ver, version);
-
     cp = correctCodePage(*c);
     delete conv;
     if (version == DRW::AC1009 || version == DRW::AC1015) {
@@ -98,14 +95,10 @@ void DRW_TextCodec::setCodePage(std::string *c, bool dxfFormat){
             conv = new DRW_ExtConverter("SJIS");
         }
     } else {
-        if (min_ver <= DRW::AC1018) {
-            conv = new DRW_ExtConverter("SJIS");
-        } else {
-            if (dxfFormat)
-                conv = new DRW_Converter(NULL, 0);//utf16 to utf8
-            else
-                conv = new DRW_ConvUTF16();//utf16 to utf8
-        }
+        if (dxfFormat)
+            conv = new DRW_Converter(NULL, 0);//utf16 to utf8
+        else
+            conv = new DRW_ConvUTF16();//utf16 to utf8
     }
 }
 

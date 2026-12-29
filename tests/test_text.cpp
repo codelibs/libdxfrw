@@ -12,6 +12,7 @@
 
 #include "libdxfrw.h"
 #include "test_interface.h"
+#include "intern/drw_textcodec.h"
 #include <iostream>
 #include <cstdio>
 #include <string>
@@ -255,12 +256,37 @@ bool testTextWithDifferentHeights() {
     return true;
 }
 
+// Reading an old file must not change how files of later versions are decoded
+bool testCodecAfterOldVersion() {
+    std::cout << "\n=== Test: Decoding After an Old Version ===" << std::endl;
+
+    DRW_TextCodec old;
+    old.setVersion(DRW::AC1015, false);
+
+    DRW_TextCodec dwg;  // 2007+ DWG strings are UTF-16
+    dwg.setVersion(DRW::AC1021, false);
+    DRW_TextCodec dxf;  // 2007+ DXF strings are UTF-8
+    dxf.setVersion(DRW::AC1021, true);
+
+    const std::string utf16("I\0S\0O\0", 6);
+    const std::string utf8 = "caf\xc3\xa9";
+    if (dwg.toUtf8(utf16) != "ISO" || dxf.toUtf8(utf8) != utf8) {
+        std::cout << "✗ Strings decoded with the old version's converter" << std::endl;
+        return false;
+    }
+    std::cout << "✓ Strings decoded correctly" << std::endl;
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Text Entity Tests" << std::endl;
     std::cout << "==========================" << std::endl;
 
     int failedTests = 0;
     int totalTests = 0;
+
+    totalTests++;
+    if (!testCodecAfterOldVersion()) failedTests++;
 
     totalTests++;
     if (!testSingleLineText()) failedTests++;
