@@ -567,6 +567,28 @@ bool testUnicodeCodePageOfOldFile() {
     return success;
 }
 
+// Text read from a file is UTF-8: escapes are decoded and UTF-16 pairs joined.
+bool testReadTextIsUtf8() {
+    std::cout << "\n=== Test: Read Text Is UTF-8 ===" << std::endl;
+
+    DRW_TextCodec undeclared;
+    undeclared.setVersion(DRW::AC1015, false);
+    bool success = check("escape without codepage",
+                         undeclared.toUtf8("\x8E\xDA \\U+5716"), "\xE5\xB0\xBA \xE5\x9C\x96");
+
+    DRW_TextCodec dwg;
+    dwg.setVersion(DRW::AC1021, false);
+    // U+20BB7 as a surrogate pair, then "a", then an unpaired surrogate
+    const std::string utf16("\x42\xD8\xB7\xDF\x61\x00\x42\xD8", 8);
+    success = check("surrogates", dwg.toUtf8(utf16), "\xF0\xA0\xAE\xB7" "a\xEF\xBF\xBD") && success;
+    success = check("surrogate escape", undeclared.toUtf8("\\U+D842"), "\xEF\xBF\xBD") && success;
+    // anything but four hex digits is not an escape and stays as it is
+    for (const char* text : {"a\\U+-001b", "a\\U+ZZZZb", "a\\U+12 4b"})
+        success = check("not an escape", undeclared.toUtf8(text), text) && success;
+    if (success) std::cout << "✓ Read text is UTF-8 test passed" << std::endl;
+    return success;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "libdxfrw Text Entity Tests" << std::endl;
     std::cout << "==========================" << std::endl;
@@ -624,6 +646,9 @@ int main(int argc, char* argv[]) {
 
     totalTests++;
     if (!testUnicodeCodePageOfOldFile()) failedTests++;
+
+    totalTests++;
+    if (!testReadTextIsUtf8()) failedTests++;
 
     std::cout << "\n==========================" << std::endl;
     std::cout << "Tests: " << (totalTests - failedTests) << "/" << totalTests << " passed" << std::endl;

@@ -34,6 +34,11 @@ def show_usage():
     sys.exit(1)
 
 
+def decode_unicode_escapes(text):
+    """Decode \\U+XXXX, with the hex digits in either case"""
+    return re.sub(r'\\U\+([0-9A-Fa-f]{4})', lambda m: chr(int(m.group(1), 16)), text)
+
+
 def extract_text_from_dxf(input_file, output_file):
     """
     Extract text entities from DXF file and save to text file
@@ -48,16 +53,12 @@ def extract_text_from_dxf(input_file, output_file):
         sys.exit(1)
 
     try:
-        # Try reading with UTF-8 encoding first
-        dwg = ezdxf.readfile(input_file, encoding='utf-8')
-
-        # For older DXF versions, try CP932 encoding (Japanese Shift-JIS)
-        old_enc_versions = ['AC1009', 'AC1015', 'AC1018']
-        if dwg.dxfversion in old_enc_versions:
-            try:
-                dwg = ezdxf.readfile(input_file, encoding='cp932')
-            except:
-                pass  # Keep UTF-8 version if CP932 fails
+        # ezdxf chooses the encoding from $ACADVER and $DWGCODEPAGE. A pre-2007
+        # file without a codepage is Japanese (CP932), as in libdxfrw.
+        dwg = ezdxf.readfile(input_file)
+        if (dwg.dxfversion < 'AC1021'
+                and b'$DWGCODEPAGE' not in Path(input_file).read_bytes()):
+            dwg = ezdxf.readfile(input_file, encoding='cp932')
 
         # Extract text entities
         texts = []
@@ -66,16 +67,16 @@ def extract_text_from_dxf(input_file, output_file):
         for entity in modelspace:
             if entity.dxftype() == 'TEXT':
                 # Simple text entity
-                texts.append(entity.dxf.text)
+                texts.append(decode_unicode_escapes(entity.dxf.text))
             elif entity.dxftype() == 'MTEXT':
                 # Multi-line text entity
                 # Remove formatting codes and convert \P to newlines
                 text = re.sub(r'\{\\f[^;]+;([^}]+)\}', r'\1', entity.plain_text())
                 text = text.replace('\\P', '\n')
-                texts.append(text)
+                texts.append(decode_unicode_escapes(text))
 
         # Write extracted text to output file
-        with open(output_file, 'w', encoding='utf-8') as f:
+        with open(output_file, 'w', encoding='utf-8', errors='replace') as f:
             for text in texts:
                 f.write(text + '\n')
 

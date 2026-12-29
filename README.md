@@ -360,7 +360,7 @@ Extracts text entities from DXF files:
 **Features:**
 - Supports both TEXT and MTEXT entities
 - Handles multiple DXF versions (R12 through 2018+)
-- Automatic encoding detection (UTF-8, CP932/Shift-JIS)
+- Writes UTF-8; the encoding of the input follows its header (CP932 when a pre-2007 file declares none)
 - Preserves multi-line text formatting
 
 ### Direct Python Usage
