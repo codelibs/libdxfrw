@@ -18,6 +18,7 @@ jobs:
             install_deps: brew install autoconf automake libtool libiconv || true
 
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
 
     steps:
     - uses: actions/checkout@v7

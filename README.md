@@ -161,7 +161,7 @@ sudo make install
 
 ### Windows (Visual Studio)
 
-The solutions build for Win32 and take libiconv from NuGet. Restore it first:
+The projects build for Win32, and the library takes libiconv from NuGet. Restore it first:
 
 ```bat
 nuget restore vs2013\packages.config -PackagesDirectory vs2013\packages
