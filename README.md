@@ -23,6 +23,7 @@ For the original project, please visit: http://sourceforge.net/projects/libdxfrw
 
 - [About this Fork](#about-this-fork)
 - [Features](#features)
+- [Download](#download)
 - [Requirements](#requirements)
 - [Building the Library](#building-the-library)
   - [Linux/macOS (CMake)](#linuxmacos-cmake)
@@ -37,6 +38,54 @@ For the original project, please visit: http://sourceforge.net/projects/libdxfrw
 - [Documentation](#documentation)
 - [Contributing](#contributing)
 - [License](#license)
+
+## Download
+
+Prebuilt packages and their `SHA256SUMS` are attached to each release on the [Releases page](https://github.com/codelibs/libdxfrw/releases).
+
+| Package | Platform |
+|---------|----------|
+| `dxfrw-<version>-ubuntu22.04-<arch>.tar.gz` | Ubuntu 22.04 |
+| `dxfrw-<version>-almalinux9-<arch>.tar.gz` | AlmaLinux 9 and compatible |
+| `dxfrw-<version>-amazonlinux2023-<arch>.tar.gz` | Amazon Linux 2023 |
+| `dxfrw-<version>-alpine3.19-<arch>.tar.gz` | Alpine Linux 3.19 |
+| `dxfrw-<version>-windows-x86_64.zip` | Windows 64-bit |
+
+`<arch>` is `x86_64` or `aarch64`.
+
+```bash
+# Verify the download
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+### Linux
+
+```bash
+sudo tar xzf dxfrw-<version>-<distro>-<arch>.tar.gz -C /opt
+/opt/dxfrw/bin/dwg2txt drawing.dwg drawing.txt
+```
+
+The `dwg2txt` and `dxf2txt` scripts also work when the archive is extracted elsewhere. To run `dwg2text` or `dwg2dxf` directly, extract to `/opt`. `dxf2txt` needs Python 3 and [ezdxf](https://pypi.org/project/ezdxf/).
+
+On Alpine Linux, install the runtime packages first:
+
+```bash
+apk add bash libstdc++ gnu-libiconv-libs
+```
+
+### Windows
+
+Extract the zip file and run the batch files in `dxfrw\bin`:
+
+```bat
+dxfrw\bin\dwg2txt.bat drawing.dwg drawing.txt
+dxfrw\bin\dxf2txt.bat drawing.dxf drawing.txt
+```
+
+- `dwg2text.exe` and `dwg2dxf.exe` need no additional DLLs.
+- `dxf2txt.bat` needs Python 3 and `pip install ezdxf`.
+- File names must be representable in the system code page.
+- `lib\libdxfrw.a` is for MinGW only; link with `-liconv`.
 
 ## Requirements
 
@@ -97,7 +146,7 @@ The library will be installed to:
 Alternative build method using GNU Autotools:
 
 ```bash
-# Generate configure script (optional, only if building from git)
+# Generate configure script (required for a git checkout or a release source archive)
 autoreconf -vfi
 
 # Configure the build
