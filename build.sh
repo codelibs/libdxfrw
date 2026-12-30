@@ -31,27 +31,27 @@ autoreconf -vfi
 # Step 2: Configure build
 echo ""
 echo "[2/6] Configuring build..."
-./configure --prefix="${PREFIX}"
+# new dtags: emit RUNPATH, so that LD_LIBRARY_PATH (set by dwg2txt) wins when
+# the archive is extracted elsewhere while an older copy is in ${PREFIX}
+./configure --prefix="${PREFIX}" LDFLAGS="-Wl,--enable-new-dtags ${LDFLAGS:-}"
 
 # Step 3: Build library
 echo ""
 echo "[3/6] Building library..."
 make -j$(nproc)
+make -j$(nproc) check
 
 # Step 4: Install to prefix
 echo ""
 echo "[4/6] Installing to ${PREFIX}..."
 make install
 
-# Step 5: Copy additional binaries if they exist
+# Step 5: Copy the scripts and license files
 echo ""
-echo "[5/6] Copying additional binaries..."
-if [ -d "bin" ] && [ "$(ls -A bin 2>/dev/null)" ]; then
-    mkdir -p "${PREFIX}/bin"
-    cp -v bin/* "${PREFIX}/bin/" || true
-else
-    echo "No additional binaries found in bin/ directory"
-fi
+echo "[5/6] Copying scripts and license files..."
+mkdir -p "${PREFIX}/bin"
+cp -v bin/dwg2txt bin/dxf2txt bin/dxf2txt.py "${PREFIX}/bin/"
+cp -v COPYING README.md AUTHORS "${PREFIX}/"
 
 # Step 6: Create distributable archive
 echo ""

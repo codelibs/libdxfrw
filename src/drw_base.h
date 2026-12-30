@@ -15,7 +15,7 @@
 #ifndef DRW_BASE_H
 #define DRW_BASE_H
 
-#define DRW_VERSION "0.6.3"
+#define DRW_VERSION "0.7.0"
 
 #include <string>
 #include <list>

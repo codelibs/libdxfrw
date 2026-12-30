@@ -3,7 +3,7 @@
 ## Project Overview
 
 **Project Name**: libdxfrw
-**Version**: 0.6.3
+**Version**: 0.7.0
 **License**: GNU General Public License v2 (or later)
 **Original Author**: José F. Soriano (Rallaz)
 **Maintainers**: codelibs, Nicu Tofan, Miguel E. Hernández Cuervo
@@ -283,7 +283,7 @@ sudo make install
 #### Configuration Files
 - `configure.ac`: Autoconf configuration
 - `Makefile.am`: Automake templates
-- Library version: 0.6.3 (CURRENT=6, REVISION=3, AGE=0)
+- Library version: 0.7.0 (CURRENT=7, REVISION=0, AGE=0)
 
 #### Dependencies
 - **Required**: libiconv (character conversion)

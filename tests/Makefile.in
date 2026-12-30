@@ -92,13 +92,15 @@ TESTS = test_basic$(EXEEXT) test_entities$(EXEEXT) \
 	test_tables$(EXEEXT) test_blocks$(EXEEXT) \
 	test_versions$(EXEEXT) test_errors$(EXEEXT) \
 	test_dimensions$(EXEEXT) test_annotations$(EXEEXT) \
-	test_attributes$(EXEEXT)
+	test_attributes$(EXEEXT) test_dwg_decompress$(EXEEXT) \
+	test_class_underflow$(EXEEXT) test_dwg_classes$(EXEEXT)
 check_PROGRAMS = test_basic$(EXEEXT) test_entities$(EXEEXT) \
 	test_polylines$(EXEEXT) test_text$(EXEEXT) \
 	test_tables$(EXEEXT) test_blocks$(EXEEXT) \
 	test_versions$(EXEEXT) test_errors$(EXEEXT) \
 	test_dimensions$(EXEEXT) test_annotations$(EXEEXT) \
-	test_attributes$(EXEEXT)
+	test_attributes$(EXEEXT) test_dwg_decompress$(EXEEXT) \
+	test_class_underflow$(EXEEXT) test_dwg_classes$(EXEEXT)
 subdir = tests
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/m4/libtool.m4 \
@@ -129,10 +131,22 @@ test_basic_DEPENDENCIES = $(top_builddir)/src/libdxfrw.la
 am_test_blocks_OBJECTS = test_blocks-test_blocks.$(OBJEXT)
 test_blocks_OBJECTS = $(am_test_blocks_OBJECTS)
 test_blocks_DEPENDENCIES = $(top_builddir)/src/libdxfrw.la
+am_test_class_underflow_OBJECTS =  \
+	test_class_underflow-test_class_underflow.$(OBJEXT)
+test_class_underflow_OBJECTS = $(am_test_class_underflow_OBJECTS)
+test_class_underflow_DEPENDENCIES = $(top_builddir)/src/libdxfrw.la
 am_test_dimensions_OBJECTS =  \
 	test_dimensions-test_dimensions.$(OBJEXT)
 test_dimensions_OBJECTS = $(am_test_dimensions_OBJECTS)
 test_dimensions_DEPENDENCIES = $(top_builddir)/src/libdxfrw.la
+am_test_dwg_classes_OBJECTS =  \
+	test_dwg_classes-test_dwg_classes.$(OBJEXT)
+test_dwg_classes_OBJECTS = $(am_test_dwg_classes_OBJECTS)
+test_dwg_classes_DEPENDENCIES = $(top_builddir)/src/libdxfrw.la
+am_test_dwg_decompress_OBJECTS =  \
+	test_dwg_decompress-test_dwg_decompress.$(OBJEXT)
+test_dwg_decompress_OBJECTS = $(am_test_dwg_decompress_OBJECTS)
+test_dwg_decompress_DEPENDENCIES = $(top_builddir)/src/libdxfrw.la
 am_test_entities_OBJECTS = test_entities-test_entities.$(OBJEXT)
 test_entities_OBJECTS = $(am_test_entities_OBJECTS)
 test_entities_DEPENDENCIES = $(top_builddir)/src/libdxfrw.la
@@ -171,7 +185,10 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/test_attributes-test_attributes.Po \
 	./$(DEPDIR)/test_basic-test_basic.Po \
 	./$(DEPDIR)/test_blocks-test_blocks.Po \
+	./$(DEPDIR)/test_class_underflow-test_class_underflow.Po \
 	./$(DEPDIR)/test_dimensions-test_dimensions.Po \
+	./$(DEPDIR)/test_dwg_classes-test_dwg_classes.Po \
+	./$(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Po \
 	./$(DEPDIR)/test_entities-test_entities.Po \
 	./$(DEPDIR)/test_errors-test_errors.Po \
 	./$(DEPDIR)/test_polylines-test_polylines.Po \
@@ -217,16 +234,18 @@ am__v_CCLD_0 = @echo "  CCLD    " $@;
 am__v_CCLD_1 = 
 SOURCES = $(test_annotations_SOURCES) $(test_attributes_SOURCES) \
 	$(test_basic_SOURCES) $(test_blocks_SOURCES) \
-	$(test_dimensions_SOURCES) $(test_entities_SOURCES) \
-	$(test_errors_SOURCES) $(test_polylines_SOURCES) \
-	$(test_tables_SOURCES) $(test_text_SOURCES) \
-	$(test_versions_SOURCES)
+	$(test_class_underflow_SOURCES) $(test_dimensions_SOURCES) \
+	$(test_dwg_classes_SOURCES) $(test_dwg_decompress_SOURCES) \
+	$(test_entities_SOURCES) $(test_errors_SOURCES) \
+	$(test_polylines_SOURCES) $(test_tables_SOURCES) \
+	$(test_text_SOURCES) $(test_versions_SOURCES)
 DIST_SOURCES = $(test_annotations_SOURCES) $(test_attributes_SOURCES) \
 	$(test_basic_SOURCES) $(test_blocks_SOURCES) \
-	$(test_dimensions_SOURCES) $(test_entities_SOURCES) \
-	$(test_errors_SOURCES) $(test_polylines_SOURCES) \
-	$(test_tables_SOURCES) $(test_text_SOURCES) \
-	$(test_versions_SOURCES)
+	$(test_class_underflow_SOURCES) $(test_dimensions_SOURCES) \
+	$(test_dwg_classes_SOURCES) $(test_dwg_decompress_SOURCES) \
+	$(test_entities_SOURCES) $(test_errors_SOURCES) \
+	$(test_polylines_SOURCES) $(test_tables_SOURCES) \
+	$(test_text_SOURCES) $(test_versions_SOURCES)
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -618,6 +637,15 @@ test_annotations_LDADD = $(top_builddir)/src/libdxfrw.la
 test_attributes_SOURCES = test_attributes.cpp test_interface.h
 test_attributes_CPPFLAGS = -I$(top_srcdir)/src -I$(top_srcdir)/tests
 test_attributes_LDADD = $(top_builddir)/src/libdxfrw.la
+test_dwg_decompress_SOURCES = test_dwg_decompress.cpp
+test_dwg_decompress_CPPFLAGS = -I$(top_srcdir)/src -I$(top_srcdir)/tests
+test_dwg_decompress_LDADD = $(top_builddir)/src/libdxfrw.la
+test_class_underflow_SOURCES = test_class_underflow.cpp
+test_class_underflow_CPPFLAGS = -I$(top_srcdir)/src -I$(top_srcdir)/tests
+test_class_underflow_LDADD = $(top_builddir)/src/libdxfrw.la
+test_dwg_classes_SOURCES = test_dwg_classes.cpp test_interface.h
+test_dwg_classes_CPPFLAGS = -I$(top_srcdir)/src -I$(top_srcdir)/tests
+test_dwg_classes_LDADD = $(top_builddir)/src/libdxfrw.la
 CLEANFILES = test_output.dxf test_binary.dxf test_*.dxf *.dxf
 all: all-am
 
@@ -678,9 +706,21 @@ test_blocks$(EXEEXT): $(test_blocks_OBJECTS) $(test_blocks_DEPENDENCIES) $(EXTRA
 	@rm -f test_blocks$(EXEEXT)
 	$(AM_V_CXXLD)$(CXXLINK) $(test_blocks_OBJECTS) $(test_blocks_LDADD) $(LIBS)
 
+test_class_underflow$(EXEEXT): $(test_class_underflow_OBJECTS) $(test_class_underflow_DEPENDENCIES) $(EXTRA_test_class_underflow_DEPENDENCIES) 
+	@rm -f test_class_underflow$(EXEEXT)
+	$(AM_V_CXXLD)$(CXXLINK) $(test_class_underflow_OBJECTS) $(test_class_underflow_LDADD) $(LIBS)
+
 test_dimensions$(EXEEXT): $(test_dimensions_OBJECTS) $(test_dimensions_DEPENDENCIES) $(EXTRA_test_dimensions_DEPENDENCIES) 
 	@rm -f test_dimensions$(EXEEXT)
 	$(AM_V_CXXLD)$(CXXLINK) $(test_dimensions_OBJECTS) $(test_dimensions_LDADD) $(LIBS)
+
+test_dwg_classes$(EXEEXT): $(test_dwg_classes_OBJECTS) $(test_dwg_classes_DEPENDENCIES) $(EXTRA_test_dwg_classes_DEPENDENCIES) 
+	@rm -f test_dwg_classes$(EXEEXT)
+	$(AM_V_CXXLD)$(CXXLINK) $(test_dwg_classes_OBJECTS) $(test_dwg_classes_LDADD) $(LIBS)
+
+test_dwg_decompress$(EXEEXT): $(test_dwg_decompress_OBJECTS) $(test_dwg_decompress_DEPENDENCIES) $(EXTRA_test_dwg_decompress_DEPENDENCIES) 
+	@rm -f test_dwg_decompress$(EXEEXT)
+	$(AM_V_CXXLD)$(CXXLINK) $(test_dwg_decompress_OBJECTS) $(test_dwg_decompress_LDADD) $(LIBS)
 
 test_entities$(EXEEXT): $(test_entities_OBJECTS) $(test_entities_DEPENDENCIES) $(EXTRA_test_entities_DEPENDENCIES) 
 	@rm -f test_entities$(EXEEXT)
@@ -716,7 +756,10 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_attributes-test_attributes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_basic-test_basic.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_blocks-test_blocks.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_class_underflow-test_class_underflow.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_dimensions-test_dimensions.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_dwg_classes-test_dwg_classes.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_entities-test_entities.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_errors-test_errors.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_polylines-test_polylines.Po@am__quote@ # am--include-marker
@@ -810,6 +853,20 @@ test_blocks-test_blocks.obj: test_blocks.cpp
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_blocks_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o test_blocks-test_blocks.obj `if test -f 'test_blocks.cpp'; then $(CYGPATH_W) 'test_blocks.cpp'; else $(CYGPATH_W) '$(srcdir)/test_blocks.cpp'; fi`
 
+test_class_underflow-test_class_underflow.o: test_class_underflow.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_class_underflow_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT test_class_underflow-test_class_underflow.o -MD -MP -MF $(DEPDIR)/test_class_underflow-test_class_underflow.Tpo -c -o test_class_underflow-test_class_underflow.o `test -f 'test_class_underflow.cpp' || echo '$(srcdir)/'`test_class_underflow.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_class_underflow-test_class_underflow.Tpo $(DEPDIR)/test_class_underflow-test_class_underflow.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='test_class_underflow.cpp' object='test_class_underflow-test_class_underflow.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_class_underflow_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o test_class_underflow-test_class_underflow.o `test -f 'test_class_underflow.cpp' || echo '$(srcdir)/'`test_class_underflow.cpp
+
+test_class_underflow-test_class_underflow.obj: test_class_underflow.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_class_underflow_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT test_class_underflow-test_class_underflow.obj -MD -MP -MF $(DEPDIR)/test_class_underflow-test_class_underflow.Tpo -c -o test_class_underflow-test_class_underflow.obj `if test -f 'test_class_underflow.cpp'; then $(CYGPATH_W) 'test_class_underflow.cpp'; else $(CYGPATH_W) '$(srcdir)/test_class_underflow.cpp'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_class_underflow-test_class_underflow.Tpo $(DEPDIR)/test_class_underflow-test_class_underflow.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='test_class_underflow.cpp' object='test_class_underflow-test_class_underflow.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_class_underflow_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o test_class_underflow-test_class_underflow.obj `if test -f 'test_class_underflow.cpp'; then $(CYGPATH_W) 'test_class_underflow.cpp'; else $(CYGPATH_W) '$(srcdir)/test_class_underflow.cpp'; fi`
+
 test_dimensions-test_dimensions.o: test_dimensions.cpp
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dimensions_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT test_dimensions-test_dimensions.o -MD -MP -MF $(DEPDIR)/test_dimensions-test_dimensions.Tpo -c -o test_dimensions-test_dimensions.o `test -f 'test_dimensions.cpp' || echo '$(srcdir)/'`test_dimensions.cpp
 @am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_dimensions-test_dimensions.Tpo $(DEPDIR)/test_dimensions-test_dimensions.Po
@@ -823,6 +880,34 @@ test_dimensions-test_dimensions.obj: test_dimensions.cpp
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='test_dimensions.cpp' object='test_dimensions-test_dimensions.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dimensions_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o test_dimensions-test_dimensions.obj `if test -f 'test_dimensions.cpp'; then $(CYGPATH_W) 'test_dimensions.cpp'; else $(CYGPATH_W) '$(srcdir)/test_dimensions.cpp'; fi`
+
+test_dwg_classes-test_dwg_classes.o: test_dwg_classes.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dwg_classes_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT test_dwg_classes-test_dwg_classes.o -MD -MP -MF $(DEPDIR)/test_dwg_classes-test_dwg_classes.Tpo -c -o test_dwg_classes-test_dwg_classes.o `test -f 'test_dwg_classes.cpp' || echo '$(srcdir)/'`test_dwg_classes.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_dwg_classes-test_dwg_classes.Tpo $(DEPDIR)/test_dwg_classes-test_dwg_classes.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='test_dwg_classes.cpp' object='test_dwg_classes-test_dwg_classes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dwg_classes_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o test_dwg_classes-test_dwg_classes.o `test -f 'test_dwg_classes.cpp' || echo '$(srcdir)/'`test_dwg_classes.cpp
+
+test_dwg_classes-test_dwg_classes.obj: test_dwg_classes.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dwg_classes_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT test_dwg_classes-test_dwg_classes.obj -MD -MP -MF $(DEPDIR)/test_dwg_classes-test_dwg_classes.Tpo -c -o test_dwg_classes-test_dwg_classes.obj `if test -f 'test_dwg_classes.cpp'; then $(CYGPATH_W) 'test_dwg_classes.cpp'; else $(CYGPATH_W) '$(srcdir)/test_dwg_classes.cpp'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_dwg_classes-test_dwg_classes.Tpo $(DEPDIR)/test_dwg_classes-test_dwg_classes.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='test_dwg_classes.cpp' object='test_dwg_classes-test_dwg_classes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dwg_classes_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o test_dwg_classes-test_dwg_classes.obj `if test -f 'test_dwg_classes.cpp'; then $(CYGPATH_W) 'test_dwg_classes.cpp'; else $(CYGPATH_W) '$(srcdir)/test_dwg_classes.cpp'; fi`
+
+test_dwg_decompress-test_dwg_decompress.o: test_dwg_decompress.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dwg_decompress_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT test_dwg_decompress-test_dwg_decompress.o -MD -MP -MF $(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Tpo -c -o test_dwg_decompress-test_dwg_decompress.o `test -f 'test_dwg_decompress.cpp' || echo '$(srcdir)/'`test_dwg_decompress.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Tpo $(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='test_dwg_decompress.cpp' object='test_dwg_decompress-test_dwg_decompress.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dwg_decompress_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o test_dwg_decompress-test_dwg_decompress.o `test -f 'test_dwg_decompress.cpp' || echo '$(srcdir)/'`test_dwg_decompress.cpp
+
+test_dwg_decompress-test_dwg_decompress.obj: test_dwg_decompress.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dwg_decompress_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT test_dwg_decompress-test_dwg_decompress.obj -MD -MP -MF $(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Tpo -c -o test_dwg_decompress-test_dwg_decompress.obj `if test -f 'test_dwg_decompress.cpp'; then $(CYGPATH_W) 'test_dwg_decompress.cpp'; else $(CYGPATH_W) '$(srcdir)/test_dwg_decompress.cpp'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Tpo $(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='test_dwg_decompress.cpp' object='test_dwg_decompress-test_dwg_decompress.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_dwg_decompress_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o test_dwg_decompress-test_dwg_decompress.obj `if test -f 'test_dwg_decompress.cpp'; then $(CYGPATH_W) 'test_dwg_decompress.cpp'; else $(CYGPATH_W) '$(srcdir)/test_dwg_decompress.cpp'; fi`
 
 test_entities-test_entities.o: test_entities.cpp
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_entities_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT test_entities-test_entities.o -MD -MP -MF $(DEPDIR)/test_entities-test_entities.Tpo -c -o test_entities-test_entities.o `test -f 'test_entities.cpp' || echo '$(srcdir)/'`test_entities.cpp
@@ -1184,6 +1269,27 @@ test_attributes.log: test_attributes$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test_dwg_decompress.log: test_dwg_decompress$(EXEEXT)
+	@p='test_dwg_decompress$(EXEEXT)'; \
+	b='test_dwg_decompress'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test_class_underflow.log: test_class_underflow$(EXEEXT)
+	@p='test_class_underflow$(EXEEXT)'; \
+	b='test_class_underflow'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test_dwg_classes.log: test_dwg_classes$(EXEEXT)
+	@p='test_dwg_classes$(EXEEXT)'; \
+	b='test_dwg_classes'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 .test.log:
 	@p='$<'; \
 	$(am__set_b); \
@@ -1281,7 +1387,10 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test_attributes-test_attributes.Po
 	-rm -f ./$(DEPDIR)/test_basic-test_basic.Po
 	-rm -f ./$(DEPDIR)/test_blocks-test_blocks.Po
+	-rm -f ./$(DEPDIR)/test_class_underflow-test_class_underflow.Po
 	-rm -f ./$(DEPDIR)/test_dimensions-test_dimensions.Po
+	-rm -f ./$(DEPDIR)/test_dwg_classes-test_dwg_classes.Po
+	-rm -f ./$(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Po
 	-rm -f ./$(DEPDIR)/test_entities-test_entities.Po
 	-rm -f ./$(DEPDIR)/test_errors-test_errors.Po
 	-rm -f ./$(DEPDIR)/test_polylines-test_polylines.Po
@@ -1337,7 +1446,10 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test_attributes-test_attributes.Po
 	-rm -f ./$(DEPDIR)/test_basic-test_basic.Po
 	-rm -f ./$(DEPDIR)/test_blocks-test_blocks.Po
+	-rm -f ./$(DEPDIR)/test_class_underflow-test_class_underflow.Po
 	-rm -f ./$(DEPDIR)/test_dimensions-test_dimensions.Po
+	-rm -f ./$(DEPDIR)/test_dwg_classes-test_dwg_classes.Po
+	-rm -f ./$(DEPDIR)/test_dwg_decompress-test_dwg_decompress.Po
 	-rm -f ./$(DEPDIR)/test_entities-test_entities.Po
 	-rm -f ./$(DEPDIR)/test_errors-test_errors.Po
 	-rm -f ./$(DEPDIR)/test_polylines-test_polylines.Po

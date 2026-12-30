@@ -525,7 +525,7 @@ std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
     if (ic == reinterpret_cast<iconv_t>(-1))
         return *s;
 
-    const bool fromUtf8 = std::strcmp(in_encode, "UTF8") == 0;
+    const bool fromUtf8 = std::strcmp(in_encode, "UTF-8") == 0;
     std::string in = s->c_str(); //the text ends at the first NUL
     std::string result;
     char *in_ptr = &in[0];
@@ -551,11 +551,11 @@ std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
 }
 
 std::string DRW_ExtConverter::fromUtf8(std::string *s){
-    return convertByiconv("UTF8", this->encoding, s);
+    return convertByiconv("UTF-8", this->encoding, s);
 }
 
 std::string DRW_ExtConverter::toUtf8(std::string *s){
-    std::string result = convertByiconv(this->encoding, "UTF8", s);
+    std::string result = convertByiconv(this->encoding, "UTF-8", s);
     return DRW_Converter::toUtf8(&result); //decode \U+XXXX
 }
 

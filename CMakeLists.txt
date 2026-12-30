@@ -1,11 +1,19 @@
 cmake_minimum_required(VERSION 3.10 FATAL_ERROR)
-project(libdxfrw VERSION 0.6.3)
+project(libdxfrw VERSION 0.7.0)
 
 # Enable testing
 enable_testing()
 
 file(GLOB libdxfrw_sources src/*.cpp)
-file(GLOB libdxfrw_headers include/*.h)
+set(libdxfrw_headers
+    src/drw_base.h
+    src/drw_classes.h
+    src/drw_entities.h
+    src/drw_header.h
+    src/drw_interface.h
+    src/drw_objects.h
+    src/libdwgr.h
+    src/libdxfrw.h)
 file(GLOB libdxfrw_intern_sources src/intern/*.cpp)
 
 # Find iconv library
@@ -24,8 +32,6 @@ else()
         set(ICONV_LIBRARY iconv)
     endif()
 endif()
-
-include_directories(include)
 
 add_library(dxfrw STATIC ${libdxfrw_sources} ${libdxfrw_intern_sources})
 target_link_libraries(dxfrw ${ICONV_LIBRARY})

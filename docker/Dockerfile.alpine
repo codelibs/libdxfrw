@@ -16,7 +16,12 @@ RUN apk add --no-cache \
     pkgconfig \
     bash \
     tar \
-    gzip
+    gzip \
+    gnu-libiconv-dev
+
+# musl iconv does not know CP932 (Japanese Shift_JIS), so link GNU libiconv
+ENV CPPFLAGS="-I/usr/include/gnu-libiconv" \
+    LIBS="-liconv"
 
 WORKDIR /work
 
