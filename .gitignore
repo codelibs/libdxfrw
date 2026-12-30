@@ -57,3 +57,6 @@ src/intern/.dirstamp
 # Docker build outputs
 *.tar.gz
 dxfrw-*.tar.gz
+
+# Release packages
+dist/
