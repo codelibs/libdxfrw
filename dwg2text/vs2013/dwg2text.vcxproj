@@ -79,7 +79,6 @@
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <Import Project="..\..\vs2013\libiconv.props" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>

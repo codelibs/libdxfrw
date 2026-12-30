@@ -167,7 +167,9 @@ The solutions build for Win32 and take libiconv from NuGet. Restore it first:
 nuget restore vs2013\packages.config -PackagesDirectory vs2013\packages
 ```
 
-If the toolset of a project is not installed, retarget the solution (or pass `/p:PlatformToolset=v143` to MSBuild). libiconv is linked into the programs; a program of your own that uses the library can import `vs2013/libiconv.props` to do the same.
+If the toolset of a project is not installed, retarget the solution (or pass `/p:PlatformToolset=v143` to MSBuild).
+
+The libiconv package has libraries for the Visual Studio 2010 and 2012 toolsets only. With newer ones the library builds, but `dwg2dxf` and `dwg2text` do not link; use the [release zip](#download) for those.
 
 #### Using Visual Studio Solution:
 
