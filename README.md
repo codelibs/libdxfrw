@@ -161,6 +161,16 @@ sudo make install
 
 ### Windows (Visual Studio)
 
+The projects build for Win32, and the library takes libiconv from NuGet. Restore it first:
+
+```bat
+nuget restore vs2013\packages.config -PackagesDirectory vs2013\packages
+```
+
+If the toolset of a project is not installed, retarget the solution (or pass `/p:PlatformToolset=v143` to MSBuild).
+
+The libiconv package has libraries for the Visual Studio 2010 and 2012 toolsets only. With newer ones the library builds, but `dwg2dxf` and `dwg2text` do not link; use the [release zip](#download) for those.
+
 #### Using Visual Studio Solution:
 
 1. Open `vs2013/libdxfrw.sln` with Visual Studio 2013 or later
@@ -229,12 +239,6 @@ docker build -t codelibs/libdxfrw:ubuntu -f docker/Dockerfile.ubuntu .
 docker run -t --rm -v `pwd`:/work codelibs/libdxfrw:ubuntu /work/build.sh
 ```
 
-**Push to Docker Hub:**
-
-```bash
-./docker/build-docker.sh push almalinux
-```
-
 ## Installation
 
 After building, you can install the library system-wide:
@@ -258,6 +262,21 @@ sudo cp build/libdxfrw.a /usr/local/lib/
 # Update library cache (Linux only)
 sudo ldconfig
 ```
+
+### Uninstall
+
+```bash
+# Installed from a release package
+sudo rm -rf /opt/dxfrw
+
+# Installed with make, from the configured build directory
+sudo make uninstall
+
+# Installed with CMake
+sudo xargs rm -f < build/install_manifest.txt
+```
+
+On Windows, delete the extracted `dxfrw` folder. For a manual installation, delete the files that you copied.
 
 ## Usage
 

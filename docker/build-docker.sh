@@ -8,9 +8,7 @@
 #
 # Options:
 #   build     - Build Docker image only
-#   run       - Build library using Docker
-#   push      - Push image to Docker Hub
-#   all       - Build image, run build, and push (default)
+#   run       - Build image and library (default)
 #
 # OS options:
 #   ubuntu       - Ubuntu 22.04 LTS
@@ -22,7 +20,7 @@
 # Examples:
 #   ./docker/build-docker.sh build ubuntu
 #   ./docker/build-docker.sh run almalinux
-#   ./docker/build-docker.sh all amazonlinux
+#   ./docker/build-docker.sh run amazonlinux
 #   ./docker/build-docker.sh run all-os
 #
 
@@ -52,9 +50,7 @@ Usage: $0 [action] [os]
 
 Actions:
   build        Build Docker image only
-  run          Build library using Docker (creates tar.gz)
-  push         Push image to Docker Hub
-  all          Build image, run build, and push (default)
+  run          Build image and library, creating a tar.gz (default)
 
 OS Distributions:
   ubuntu       Ubuntu 22.04 LTS (Debian-based)
@@ -66,7 +62,6 @@ OS Distributions:
 Examples:
   $0 build ubuntu           # Build Ubuntu image only
   $0 run almalinux          # Build library on AlmaLinux
-  $0 all amazonlinux        # Build image, library, and push
   $0 run all-os             # Build library for all OS distributions
 
 EOF
@@ -112,20 +107,6 @@ run_build() {
     fi
 }
 
-# Function to push Docker image
-push_image() {
-    local os=$1
-    local tag="${IMAGE_NAME}:${os}"
-
-    echo "=========================================="
-    echo "Pushing Docker image: ${tag}"
-    echo "=========================================="
-
-    docker push "${tag}"
-
-    echo "✓ Image pushed successfully: ${tag}"
-}
-
 # Function to process single OS
 process_os() {
     local action=$1
@@ -146,14 +127,6 @@ process_os() {
             build_image "$os" "$dockerfile"
             run_build "$os"
             ;;
-        push)
-            push_image "$os"
-            ;;
-        all)
-            build_image "$os" "$dockerfile"
-            run_build "$os"
-            push_image "$os"
-            ;;
         *)
             echo "Error: Unknown action '${action}'"
             usage
@@ -162,7 +135,7 @@ process_os() {
 }
 
 # Main script
-ACTION=${1:-all}
+ACTION=${1:-run}
 OS=${2:-almalinux}
 
 # Handle special case: all-os

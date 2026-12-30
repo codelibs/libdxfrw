@@ -60,3 +60,6 @@ dxfrw-*.tar.gz
 
 # Release packages
 dist/
+
+# Local working notes, not part of the repository
+/docs/

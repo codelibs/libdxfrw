@@ -1,6 +1,8 @@
 @echo off
 rem dxf2txt - Convert a DXF file to text with dxf2txt.py (needs Python 3 and ezdxf)
 setlocal DisableDelayedExpansion
+rem Found through PATH by a quoted name, only a subroutine sees the directory
+call :setdir
 if "%~2"=="" goto usage
 if not "%~3"=="" goto usage
 if not exist "%~1" goto noinput
@@ -13,7 +15,12 @@ if not defined PYTHON goto nopython
 call %PYTHON% -c "import ezdxf" >nul 2>&1
 if %ERRORLEVEL% neq 0 goto noezdxf
 
-call %PYTHON% "%~dp0dxf2txt.py" "%~1" "%~2"
+rem "call" expands its line a second time and doubles carets, so pass the names
+rem in variables that only the second expansion reads
+set "DXF_SCRIPT=%SCRIPT_DIR%dxf2txt.py"
+set "DXF_INPUT=%~1"
+set "DXF_OUTPUT=%~2"
+call %PYTHON% "%%DXF_SCRIPT%%" "%%DXF_INPUT%%" "%%DXF_OUTPUT%%"
 if %ERRORLEVEL% neq 0 exit /b 1
 >&2 echo Successfully converted: "%~2"
 exit /b 0
@@ -21,6 +28,10 @@ exit /b 0
 :find
 call %* -c "" >nul 2>&1
 if %ERRORLEVEL% equ 0 set "PYTHON=%*"
+exit /b 0
+
+:setdir
+set "SCRIPT_DIR=%~dp0"
 exit /b 0
 
 :usage

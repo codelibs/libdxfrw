@@ -518,6 +518,20 @@ std::string DRW_ConvUTF16::toUtf8(std::string *s){//RLZ: pending to write
     return res;
 }
 
+namespace {
+
+//iconv() takes "char **" or "const char **", depending on the library
+class IconvInput {
+public:
+    explicit IconvInput(char **p) : ptr(p) {}
+    operator char**() const { return ptr; }
+    operator const char**() const { return const_cast<const char**>(ptr); }
+private:
+    char **ptr;
+};
+
+}
+
 std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
                                              const char *out_encode,
                                              const std::string *s) {
@@ -534,7 +548,7 @@ std::string DRW_ExtConverter::convertByiconv(const char *in_encode,
         char out_buf[256];
         char *out_ptr = out_buf;
         size_t ol = sizeof(out_buf);
-        size_t rc = iconv(ic, (char**)&in_ptr, &il, &out_ptr, &ol);
+        size_t rc = iconv(ic, IconvInput(&in_ptr), &il, &out_ptr, &ol);
         const int error = errno;
         result.append(out_buf, sizeof(out_buf) - ol);
         if (rc != static_cast<size_t>(-1) || error == E2BIG)
