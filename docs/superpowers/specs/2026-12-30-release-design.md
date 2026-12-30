@@ -48,6 +48,7 @@ Windows の `dwg2text.exe` / `dwg2dxf.exe` が扱えるファイル名は、シ�
 5. `bin/dwg2txt.bat`, `bin/dxf2txt.bat` を追加（付録）。`.gitattributes` に `*.bat text eol=crlf`
 6. README にダウンロード方法と Windows の使い方を追記
 7. `tests/Makefile.am` に `test_class_underflow` と `test_dwg_classes` を追加する（`make check` は現在 12 件で、CMake の 14 件より少ない。Linux では追加後の実行は未確認）
+8. Alpine は musl の iconv が CP932 を扱えないため、GNU libiconv をリンクする。GNU libiconv は `UTF8` という名前を受け付けないので、`drw_textcodec.cpp` の指定を `UTF-8` にする。利用者は `apk add bash libstdc++ gnu-libiconv-libs` が必要
 
 ## Windows ビルド
 `fedora:45` コンテナで、`mingw64-gcc-c++ mingw64-win-iconv mingw64-win-iconv-static mingw64-winpthreads-static` を使う。
