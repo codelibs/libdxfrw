@@ -1,0 +1,150 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  # Check the packaging before it is merged; no release is created
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - build.sh
+      - docker/**
+      - scripts/**
+      - bin/**
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the version is stated consistently
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            version=$(sed -n 's/^AC_INIT(\[libdxfrw\], \[\([^]]*\)\].*/\1/p' configure.ac)
+          fi
+          scripts/check-version.sh "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu, almalinux, amazonlinux, alpine]
+        arch: [x86_64, aarch64]
+        include:
+          - os: ubuntu
+            distro: ubuntu22.04
+          - os: almalinux
+            distro: almalinux9
+          - os: amazonlinux
+            distro: amazonlinux2023
+          - os: alpine
+            distro: alpine3.19
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      PACKAGE: dxfrw-${{ needs.version.outputs.version }}-${{ matrix.distro }}-${{ matrix.arch }}.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test
+        run: |
+          ./docker/build-docker.sh run ${{ matrix.os }}
+          mv "dxfrw-${{ matrix.os }}.tar.gz" "$PACKAGE"
+
+      - name: Run the packaged tool from another directory
+        run: |
+          docker run --rm -v "$PWD:/d:ro" codelibs/libdxfrw:${{ matrix.os }} sh -c \
+            "mkdir /tmp/x && tar xzf /d/$PACKAGE -C /tmp/x && /tmp/x/dxfrw/bin/dwg2txt /d/tests/data/smoke.dxf /tmp/out.txt && grep 'hello dxf' /tmp/out.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PACKAGE }}
+          path: ${{ env.PACKAGE }}
+          if-no-files-found: error
+
+  windows-build:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cross-compile
+        run: docker run --rm -v "$PWD:/work" -w /work fedora:45 bash scripts/build-windows.sh "${{ needs.version.outputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dxfrw-${{ needs.version.outputs.version }}-windows-x86_64.zip
+          path: dist/dxfrw-${{ needs.version.outputs.version }}-windows-x86_64.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wintests
+          path: dist/wintests
+          if-no-files-found: error
+
+  windows-test:
+    needs: [version, windows-build]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - run: pip install ezdxf
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dxfrw-${{ needs.version.outputs.version }}-windows-x86_64.zip
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: wintests
+          path: dist/wintests
+
+      - name: Run the unit tests and the batch wrappers
+        shell: pwsh
+        run: ./scripts/test-windows.ps1 -Zip dist/dxfrw-${{ needs.version.outputs.version }}-windows-x86_64.zip -Tests dist/wintests
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [version, linux, windows-build, windows-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dxfrw-*
+          path: assets
+          merge-multiple: true
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd assets
+          ls -l
+          files=(dxfrw-*)
+          [ "${#files[@]}" -eq 9 ]
+          sha256sum dxfrw-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes dxfrw-* SHA256SUMS
