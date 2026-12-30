@@ -66,10 +66,11 @@ jobs:
           ./docker/build-docker.sh run ${{ matrix.os }}
           mv "dxfrw-${{ matrix.os }}.tar.gz" "$PACKAGE"
 
+      # The broken copy in /opt must not be picked up
       - name: Run the packaged tool from another directory
         run: |
           docker run --rm -v "$PWD:/d:ro" codelibs/libdxfrw:${{ matrix.os }} sh -c \
-            "mkdir /tmp/x && tar xzf /d/$PACKAGE -C /tmp/x && /tmp/x/dxfrw/bin/dwg2txt /d/tests/data/smoke.dxf /tmp/out.txt && grep 'hello dxf' /tmp/out.txt"
+            "mkdir -p /opt /tmp/x && tar xzf /d/$PACKAGE -C /opt && echo broken > /opt/dxfrw/lib/libdxfrw.so.0 && tar xzf /d/$PACKAGE -C /tmp/x && /tmp/x/dxfrw/bin/dwg2txt /d/tests/data/smoke.dxf /tmp/out.txt && grep 'hello dxf' /tmp/out.txt"
 
       - uses: actions/upload-artifact@v4
         with:

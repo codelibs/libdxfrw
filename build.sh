@@ -31,7 +31,9 @@ autoreconf -vfi
 # Step 2: Configure build
 echo ""
 echo "[2/6] Configuring build..."
-./configure --prefix="${PREFIX}"
+# new dtags: emit RUNPATH, so that LD_LIBRARY_PATH (set by dwg2txt) wins when
+# the archive is extracted elsewhere while an older copy is in ${PREFIX}
+./configure --prefix="${PREFIX}" LDFLAGS="-Wl,--enable-new-dtags ${LDFLAGS:-}"
 
 # Step 3: Build library
 echo ""

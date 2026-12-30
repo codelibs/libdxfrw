@@ -55,7 +55,7 @@ Prebuilt packages and their `SHA256SUMS` are attached to each release on the [Re
 
 ```bash
 # Verify the download
-sha256sum -c SHA256SUMS --ignore-missing
+grep <downloaded-file> SHA256SUMS | sha256sum -c -
 ```
 
 ### Linux

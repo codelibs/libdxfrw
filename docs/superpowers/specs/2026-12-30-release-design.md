@@ -37,6 +37,7 @@ Windows のビルドは MinGW クロスコンパイルを採用。MSVC は iconv
 - `bin/`: `dwg2dxf.exe`, `dwg2text.exe`, `dwg2txt.bat`, `dxf2txt.bat`, `dxf2txt.py`
 - `include/`: 公開ヘッダー 8 個、`lib/libdxfrw.a`（MinGW 用。利用時は別途 `-liconv` が必要）
 - `COPYING`, `README.md`, `AUTHORS`
+- `licenses/`: 静的リンクする MinGW ランタイム（`mingw64-crt`, `mingw64-winpthreads`）のライセンス文
 
 Windows の `dwg2text.exe` / `dwg2dxf.exe` が扱えるファイル名は、システムのコードページで表せるものに限る。README に制限として書く（ソースは変えない）。
 

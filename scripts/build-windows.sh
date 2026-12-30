@@ -45,6 +45,11 @@ cp bin/dwg2txt.bat bin/dxf2txt.bat bin/dxf2txt.py "${STAGE}/bin/"
 cp src/drw_base.h src/drw_entities.h src/drw_interface.h src/drw_objects.h \
     src/drw_header.h src/drw_classes.h src/libdxfrw.h src/libdwgr.h "${STAGE}/include/"
 cp COPYING README.md AUTHORS "${STAGE}/"
+# Notices of the runtime libraries linked into the executables
+for pkg in mingw64-crt mingw64-winpthreads; do
+    mkdir -p "${STAGE}/licenses/${pkg}"
+    cp "/usr/share/licenses/${pkg}"/* "${STAGE}/licenses/${pkg}/"
+done
 
 rm -f "${ZIP}"
 (cd "${WORK}" && zip -qr "${ZIP}" dxfrw)
