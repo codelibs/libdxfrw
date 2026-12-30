@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10 FATAL_ERROR)
-project(libdxfrw VERSION 0.6.3)
+project(libdxfrw VERSION 0.7.0)
 
 # Enable testing
 enable_testing()
