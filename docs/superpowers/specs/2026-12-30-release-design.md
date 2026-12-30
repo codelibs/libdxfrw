@@ -89,8 +89,7 @@ if not "%~3"=="" goto usage
 if not exist "%~1" goto noinput
 if not exist "%~dp0dwg2text.exe" goto notool
 
-"%~dp0dwg2text.exe" "%~1" > "%~2" 2>&1
-if %ERRORLEVEL% neq 0 goto failed
+"%~dp0dwg2text.exe" "%~1" > "%~2" 2>&1 || goto failed
 >&2 echo Successfully converted: "%~2"
 exit /b 0
 
