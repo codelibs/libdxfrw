@@ -109,7 +109,10 @@ jobs:
         with:
           python-version: '3.x'
 
-      - run: pip install ezdxf
+      # "py -3" may pick another Python than "python" does
+      - run: |
+          pip install ezdxf
+          py -3 -m pip install ezdxf
 
       - uses: actions/download-artifact@v4
         with:
