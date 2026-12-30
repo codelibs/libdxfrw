@@ -167,7 +167,7 @@ The solutions build for Win32 and take libiconv from NuGet. Restore it first:
 nuget restore vs2013\packages.config -PackagesDirectory vs2013\packages
 ```
 
-If the toolset of a project is not installed, retarget the solution (or pass `/p:PlatformToolset=v143` to MSBuild). The built programs need `libiconv.dll`, which is copied next to them and requires the Visual C++ 2012 Redistributable.
+If the toolset of a project is not installed, retarget the solution (or pass `/p:PlatformToolset=v143` to MSBuild). libiconv is linked into the programs; a program of your own that uses the library can import `vs2013/libiconv.props` to do the same.
 
 #### Using Visual Studio Solution:
 

@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <!-- Link libiconv into a program that uses libdxfrw. The NuGet package does
-       this for the v100 and v110 toolsets only, so name its v110 files here. -->
-  <PropertyGroup>
-    <LibiconvVariant>v110\$(Platform)\$(Configuration)\dynamic\cdecl</LibiconvVariant>
-  </PropertyGroup>
+       this for the v100 and v110 toolsets only, so name its v110 library here.
+       Link it statically: its DLL has its own C runtime, and errno with it. -->
   <ItemDefinitionGroup>
     <Link>
-      <AdditionalDependencies>$(MSBuildThisFileDirectory)packages\libiconv.1.14.0.11\build\native\lib\$(LibiconvVariant)\libiconv.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(MSBuildThisFileDirectory)packages\libiconv.1.14.0.11\build\native\lib\v110\$(Platform)\$(Configuration)\static\cdecl\libiconv.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <Target Name="CopyLibiconvDll" AfterTargets="Build">
-    <Copy SourceFiles="$(MSBuildThisFileDirectory)packages\libiconv.redist.1.14.0.11\build\native\bin\$(LibiconvVariant)\libiconv.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
-  </Target>
 </Project>
