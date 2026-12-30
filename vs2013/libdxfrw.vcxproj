@@ -84,6 +84,7 @@
     <ClInclude Include="..\src\intern\dwgreader21.h" />
     <ClInclude Include="..\src\intern\dwgreader24.h" />
     <ClInclude Include="..\src\intern\dwgreader27.h" />
+    <ClInclude Include="..\src\intern\dwgreader32.h" />
     <ClInclude Include="..\src\intern\dwgutil.h" />
     <ClInclude Include="..\src\intern\dxfreader.h" />
     <ClInclude Include="..\src\intern\dxfwriter.h" />
@@ -106,6 +107,7 @@
     <ClCompile Include="..\src\intern\dwgreader21.cpp" />
     <ClCompile Include="..\src\intern\dwgreader24.cpp" />
     <ClCompile Include="..\src\intern\dwgreader27.cpp" />
+    <ClCompile Include="..\src\intern\dwgreader32.cpp" />
     <ClCompile Include="..\src\intern\dwgutil.cpp" />
     <ClCompile Include="..\src\intern\dxfreader.cpp" />
     <ClCompile Include="..\src\intern\dxfwriter.cpp" />
